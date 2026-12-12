@@ -79,8 +79,8 @@ export function HeroShowcase({ sample, locale, t }: { sample: CVData; locale: CV
             {ui[locale].templates[template]}
           </span>
         </p>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex items-center gap-0.5">
             {SHOWCASE.map((id, position) => (
               <button
                 key={id}

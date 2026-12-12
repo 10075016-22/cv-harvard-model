@@ -75,12 +75,12 @@ export function LiveDemo({ sample, locale, t }: { sample: CVData; locale: CVLoca
     "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 shadow-sm transition-colors placeholder:text-slate-400 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
 
   return (
-    <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]">
       <Reveal>
         <h2 className={sectionTitle}>{t.demoTitle}</h2>
         <p className={sectionText}>{t.demoText}</p>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block text-sm font-medium">
             {ui[locale].fullName}
             <input
@@ -210,7 +210,7 @@ export function ProfileGuide({ sample, locale, t }: { sample: CVData; locale: CV
         <p className={sectionText}>{t.guideText}</p>
       </Reveal>
 
-      <Reveal className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
+      <Reveal className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
         <ul className="space-y-3">
           {PROFILES.map((profile, index) => {
             const Icon = profile.icon
@@ -364,7 +364,7 @@ export function AtsView({ sample, t }: { sample: CVData; t: LandingText }) {
         <p className={sectionText}>{t.atsText}</p>
       </Reveal>
 
-      <div ref={ref} className="mt-10 grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div ref={ref} className="mt-10 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <Reveal>
           <p className="mb-2 text-sm font-semibold">{t.atsSheet}</p>
           <div
@@ -385,10 +385,8 @@ export function AtsView({ sample, t }: { sample: CVData; t: LandingText }) {
         <Reveal delay={150}>
           <p className="mb-2 text-sm font-semibold">{t.atsPlain}</p>
           {/* Las líneas aparecen una a una. */}
-          <div
-            className="h-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950 p-5 font-mono text-[11px] leading-relaxed text-slate-300 shadow-sm"
-            style={{ aspectRatio: "595 / 600" }}
-          >
+          {/* Sin alto ni proporción fijos: el panel ocupa el ancho disponible y crece con su texto. */}
+          <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950 p-5 font-mono text-[11px] leading-relaxed text-slate-300 shadow-sm">
             {lines.map((line, index) => (
               <p
                 key={index}
@@ -406,7 +404,7 @@ export function AtsView({ sample, t }: { sample: CVData; t: LandingText }) {
         </Reveal>
       </div>
 
-      <ul className="mt-8 grid gap-4 sm:grid-cols-3">
+      <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {t.atsPoints.map((point, index) => (
           <Reveal as="li" key={point} delay={index * 90} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
             <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
@@ -435,7 +433,7 @@ export function Tips({ t }: { t: LandingText }) {
         <h2 className={sectionTitle}>{t.tipsTitle}</h2>
         <p className={sectionText}>{t.tipsText}</p>
       </Reveal>
-      <ul className="mt-10 grid gap-5 md:grid-cols-3">
+      <ul className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
         {t.tips.map((tip, index) => (
           <Reveal as="li" key={tip.title} delay={index * 100}>
             <div className={cn(card, "h-full p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-md")}>
@@ -476,7 +474,7 @@ export function Tips({ t }: { t: LandingText }) {
 export function Faq({ t }: { t: LandingText }) {
   const [open, setOpen] = useState<number | null>(0)
   return (
-    <div className="grid gap-10 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)]">
       <Reveal>
         <h2 className={sectionTitle}>{t.faqTitle}</h2>
         <p className={sectionText}>{t.faqText}</p>

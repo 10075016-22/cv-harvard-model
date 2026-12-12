@@ -101,7 +101,7 @@ export function Landing({ initialLocale }: { initialLocale: CVLocale }) {
 
       <main className="relative z-10">
         {/* Hero */}
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pt-20">
+        <section className="mx-auto grid grid-cols-1 max-w-6xl items-center gap-12 px-4 pb-20 pt-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pt-20">
           {/* Sin animación de entrada: el titular es lo más grande de la pantalla y debe pintarse cuanto antes. */}
           <div>
             <p className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
@@ -155,7 +155,7 @@ export function Landing({ initialLocale }: { initialLocale: CVLocale }) {
               <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t.featuresTitle}</h2>
               <p className="mt-3 text-lg text-slate-600 dark:text-slate-300">{t.featuresText}</p>
             </Reveal>
-            <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {t.features.map((feature, index) => {
                 const Icon = FEATURE_ICONS[index]
                 return (
@@ -214,7 +214,7 @@ export function Landing({ initialLocale }: { initialLocale: CVLocale }) {
             <Reveal>
               <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t.howTitle}</h2>
             </Reveal>
-            <ol className="mt-12 grid gap-8 md:grid-cols-3">
+            <ol className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-3">
               {t.steps.map((step, index) => (
                 <Reveal as="li" key={step.title} delay={index * 120} className="relative border-t-2 border-blue-600 pt-6 dark:border-blue-400">
                   <span className="text-sm font-semibold tabular-nums text-blue-600 dark:text-blue-300">0{index + 1}</span>
