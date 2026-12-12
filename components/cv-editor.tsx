@@ -154,7 +154,7 @@ function Editor({
   useEffect(() => {
     localeRef.current = locale
     document.documentElement.lang = locale
-    document.title = ui[locale].pageTitle
+    document.title = `Editor · ${ui[locale].appTitle}`
     // Si ya hay errores a la vista, se revalida para mostrarlos en el nuevo idioma.
     if (form.formState.submitCount > 0) form.trigger()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -332,7 +332,7 @@ function Editor({
                 aria-pressed={locale === option}
                 onClick={() => setLocale(option)}
                 className={cn(
-                  "rounded-md px-2.5 py-1 uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
+                  "rounded-md px-2.5 py-1.5 uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
                   locale === option ? "bg-white text-slate-900 shadow-sm dark:bg-slate-600 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
                 )}
               >

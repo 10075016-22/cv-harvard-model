@@ -6,7 +6,7 @@ import Link from "next/link"
 import useEmblaCarousel from "embla-carousel-react"
 import Autoplay from "embla-carousel-autoplay"
 import { ArrowLeft, ArrowRight, Camera, FileDown, Languages, Palette, Pause, Play } from "lucide-react"
-import { CVPaper, PAGE_WIDTH, TemplateThumbnail } from "@/components/cv-preview"
+import { TemplateThumbnail } from "@/components/cv-preview"
 import { TEMPLATE_IDS, templateHasPhoto, type TemplateId } from "@/lib/cv-templates"
 import type { LandingText } from "@/lib/landing-content"
 import { ui } from "@/lib/i18n"
@@ -17,7 +17,6 @@ const prefersReducedMotion = () => typeof window !== "undefined" && window.match
 
 // Plantillas que rota la portada: una muestra variada (clásica, con color, con foto, a dos columnas).
 const SHOWCASE: TemplateId[] = ["harvard", "modern", "wave", "banner", "elegant", "sidebar", "creative"]
-const HERO_SCALE = 0.86
 
 /**
  * Hoja de la portada: va cambiando de plantilla cada pocos segundos para mostrar
@@ -62,15 +61,12 @@ export function HeroShowcase({ sample, locale, t }: { sample: CVData; locale: CV
         role="img"
         aria-label={t.previewAlt}
         className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-blue-900/10 dark:border-slate-700"
-        style={{ height: 520 }}
+        style={{ aspectRatio: "595 / 610" }}
       >
-        {/* La clave cambia con la plantilla para que cada hoja entre con su propia animación. */}
-        <div
-          key={template}
-          className="pointer-events-none absolute left-1/2 top-0 origin-top select-none animate-in fade-in zoom-in-95 duration-700"
-          style={{ width: PAGE_WIDTH, marginLeft: -PAGE_WIDTH / 2, transform: `scale(${HERO_SCALE})` }}
-        >
-          <CVPaper data={{ ...sample, template }} namePlaceholder="" />
+        {/* La hoja se escala al ancho disponible, así en móvil se ve entera y no recortada.
+            La clave cambia con la plantilla para que cada hoja entre con su propia animación. */}
+        <div key={template} className="absolute inset-0 animate-in fade-in zoom-in-95 duration-700">
+          <TemplateThumbnail data={{ ...sample, template }} eager />
         </div>
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-white to-transparent" />
       </div>
@@ -93,7 +89,7 @@ export function HeroShowcase({ sample, locale, t }: { sample: CVData; locale: CV
                 title={ui[locale].templates[id]}
                 aria-current={position === index}
                 onClick={() => go(position)}
-                className="group flex h-6 items-center focus-visible:outline-none"
+                className="group flex h-8 min-w-6 items-center justify-center focus-visible:outline-none"
               >
                 <span
                   className={cn(
@@ -205,9 +201,9 @@ export function TemplateCarousel({ sample, locale, t }: { sample: CVData; locale
 
       {/* El margen negativo y el relleno dejan sitio a la sombra y al desplazamiento al pasar el cursor. */}
       <div ref={viewportRef} className="-mx-3 overflow-hidden px-3 py-3">
-        <ul className="-ml-5 flex touch-pan-y">
+        <div className="-ml-5 flex touch-pan-y">
           {TEMPLATE_IDS.map((id, position) => (
-            <li
+            <div
               key={id}
               role="group"
               aria-roledescription="slide"
@@ -238,9 +234,9 @@ export function TemplateCarousel({ sample, locale, t }: { sample: CVData; locale
                 <p className="mt-3 text-sm font-semibold">{ui[locale].templates[id]}</p>
                 <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{t.templateNotes[id]}</p>
               </Link>
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       </div>
     </div>
   )

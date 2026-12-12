@@ -82,7 +82,7 @@ export function Landing({ initialLocale }: { initialLocale: CVLocale }) {
                 aria-pressed={locale === option}
                 onClick={() => setLocale(option)}
                 className={cn(
-                  "rounded-md px-2.5 py-1 uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
+                  "rounded-md px-2.5 py-1.5 uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
                   locale === option
                     ? "bg-white text-slate-900 shadow-sm dark:bg-slate-600 dark:text-white"
                     : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
@@ -102,7 +102,8 @@ export function Landing({ initialLocale }: { initialLocale: CVLocale }) {
       <main className="relative z-10">
         {/* Hero */}
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pt-20">
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+          {/* Sin animación de entrada: el titular es lo más grande de la pantalla y debe pintarse cuanto antes. */}
+          <div>
             <p className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
               {t.badge}
             </p>

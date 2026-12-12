@@ -2,11 +2,13 @@ import type { Metadata } from "next"
 import { cookies } from "next/headers"
 import { CVEditor } from "@/components/cv-editor"
 import { loadLocalCVs } from "@/lib/local-cvs"
-import { APP_NAME } from "@/lib/brand"
 import { LOCALE_COOKIE, parseLocale } from "@/lib/locale"
 
 export const metadata: Metadata = {
-  title: `Editor · ${APP_NAME}`,
+  title: "Editor",
+  description: "Escribe tu hoja de vida, elige plantilla y color, y descárgala en PDF. La vista previa se actualiza mientras escribes.",
+  alternates: { canonical: "/editor" },
+  openGraph: { url: "/editor" },
 }
 
 // Se lee en cada petición para que los cambios en los archivos de data/ se vean al recargar.

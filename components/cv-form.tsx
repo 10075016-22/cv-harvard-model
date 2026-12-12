@@ -340,11 +340,12 @@ function Collapse({ open, id, children }: { open: boolean; id?: string; children
         if (event.target === event.currentTarget && event.propertyName === "grid-template-rows") setSettled(open);
       }}
       className={cn(
-        "grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
+        // Columna con mínimo 0: sin esto, un contenido que no se puede encoger ensancha la tarjeta más que la pantalla.
+        "grid grid-cols-[minmax(0,1fr)] transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
         open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
       )}
     >
-      <div className={cn("min-h-0", open && settled ? "overflow-visible" : "overflow-hidden")}>{children}</div>
+      <div className={cn("min-h-0 min-w-0", open && settled ? "overflow-visible" : "overflow-hidden")}>{children}</div>
     </div>
   );
 }

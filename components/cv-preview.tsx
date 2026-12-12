@@ -454,26 +454,46 @@ export function CVPaper({ data, namePlaceholder }: { data: CVData; namePlacehold
   )
 }
 
-/** Miniatura que escala la hoja real al ancho de su contenedor (que debe ser relative y con alto). */
-export function TemplateThumbnail({ data }: { data: CVData }) {
+/**
+ * Miniatura que escala la hoja real al ancho de su contenedor (que debe ser relative y con alto).
+ * La hoja solo se dibuja cuando la miniatura está cerca de la pantalla: una página con muchas
+ * miniaturas (carrusel, galería) no carga con cientos de nodos que nadie está viendo.
+ */
+export function TemplateThumbnail({ data, eager = false }: { data: CVData; eager?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.3)
+  const [near, setNear] = useState(eager)
 
   useEffect(() => {
     const element = ref.current
     if (!element) return
-    const observer = new ResizeObserver(() => {
+    const resize = new ResizeObserver(() => {
       if (element.clientWidth > 0) setScale(element.clientWidth / PAGE_WIDTH)
     })
-    observer.observe(element)
-    return () => observer.disconnect()
+    resize.observe(element)
+    const visibility = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setNear(true)
+          visibility.disconnect()
+        }
+      },
+      { rootMargin: "400px" }
+    )
+    visibility.observe(element)
+    return () => {
+      resize.disconnect()
+      visibility.disconnect()
+    }
   }, [])
 
   return (
     <div ref={ref} aria-hidden className="pointer-events-none absolute inset-0 select-none overflow-hidden text-left">
-      <div className="origin-top-left" style={{ width: PAGE_WIDTH, transform: `scale(${scale})` }}>
-        <CVPaper data={data} namePlaceholder="" />
-      </div>
+      {near && (
+        <div className="origin-top-left" style={{ width: PAGE_WIDTH, transform: `scale(${scale})` }}>
+          <CVPaper data={data} namePlaceholder="" />
+        </div>
+      )}
     </div>
   )
 }

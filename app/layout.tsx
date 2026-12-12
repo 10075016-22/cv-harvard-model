@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -6,6 +6,7 @@ import "./globals.css";
 import { Github, Star } from "lucide-react";
 import { ThemeProvider } from "@/components/theme-provider";
 import { APP_NAME } from "@/lib/brand";
+import { siteDescription, siteTitle, siteUrl } from "@/lib/site";
 import { Wordmark } from "@/components/logo";
 
 const geistSans = Geist({
@@ -18,23 +19,43 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const title = `${APP_NAME} · Crea tu hoja de vida`;
-const description =
-  "Crea tu hoja de vida con plantillas profesionales y descárgala en PDF. Sin registro: tus datos se quedan en tu navegador.";
-
-// Dirección pública del sitio, para que las imágenes al compartir lleven una URL completa.
-// En Vercel se toma sola; en otro alojamiento, define NEXT_PUBLIC_SITE_URL.
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3001");
-
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title,
-  description,
+  // Las páginas interiores solo indican su nombre; el de la app se añade solo.
+  title: { default: siteTitle, template: `%s · ${APP_NAME}` },
+  description: siteDescription,
+  applicationName: APP_NAME,
+  keywords: [
+    "hoja de vida",
+    "currículum",
+    "CV",
+    "crear CV",
+    "plantillas de CV",
+    "CV en PDF",
+    "formato Harvard",
+    "resume builder",
+  ],
   authors: [{ name: "Thiago Lopez", url: "https://thiago-lopez.vercel.app" }],
-  openGraph: { title, description, type: "website", siteName: APP_NAME, locale: "es_CO" },
-  twitter: { card: "summary_large_image", title, description },
+  creator: "Thiago Lopez",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: siteTitle,
+    description: siteDescription,
+    url: "/",
+    type: "website",
+    siteName: APP_NAME,
+    locale: "es_CO",
+    alternateLocale: ["en_US"],
+  },
+  twitter: { card: "summary_large_image", title: siteTitle, description: siteDescription },
+  robots: { index: true, follow: true },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#020617" },
+  ],
 };
 
 export default function RootLayout({

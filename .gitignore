@@ -45,3 +45,6 @@ next-env.d.ts
 
 # CVs personales: se cargan con "Importar JSON" y no se suben al repositorio.
 /data/
+
+# Informes de Lighthouse guardados desde el navegador
+*.report.html

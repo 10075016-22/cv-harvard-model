@@ -4,7 +4,7 @@ import { APP_NAME } from "@/lib/brand"
 // Textos de la interfaz. El selector de idioma cambia tanto la interfaz como el CV generado.
 const es = {
   appTitle: APP_NAME,
-  pageTitle: `${APP_NAME} · Crea tu hoja de vida`,
+  pageTitle: `${APP_NAME} · Crea tu hoja de vida en PDF`,
   appSubtitle: "Formato Harvard",
   autosaved: "Guardado automático en este navegador",
   language: "Idioma",
@@ -201,7 +201,7 @@ export type UIText = typeof es
 
 const en: UIText = {
   appTitle: APP_NAME,
-  pageTitle: `${APP_NAME} · Build your CV`,
+  pageTitle: `${APP_NAME} · Build your CV as a PDF`,
   appSubtitle: "Harvard format",
   autosaved: "Saved automatically in this browser",
   language: "Language",
