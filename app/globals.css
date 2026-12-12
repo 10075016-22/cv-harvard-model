@@ -3,7 +3,16 @@
 @tailwind utilities;
 
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Controles nativos (selector de mes, barras de desplazamiento) en su variante oscura. */
+html.dark {
+  color-scheme: dark;
 }
 
 @layer base {
@@ -88,4 +97,37 @@ body {
   .print\:hidden {
     display: none !important;
   }
+}
+
+/* Cambio de tema: el tema nuevo se revela con un círculo (lo anima components/theme-toggle.tsx). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Navegadores sin View Transitions: los colores se funden durante el cambio. */
+html.theme-fade,
+html.theme-fade * {
+  transition: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease, fill 0.45s ease !important;
+}
+
+/* Landing: etiquetas que flotan, brillo que respira y titular con degradado en movimiento. */
+@keyframes landing-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes landing-glow {
+  0%, 100% { opacity: 0.7; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+@keyframes landing-gradient {
+  to { background-position: 200% center; }
+}
+.landing-float { animation: landing-float 5s ease-in-out infinite; }
+.landing-glow { animation: landing-glow 7s ease-in-out infinite; }
+.landing-gradient { background-size: 200% auto; animation: landing-gradient 6s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-float, .landing-glow, .landing-gradient { animation: none; }
 }

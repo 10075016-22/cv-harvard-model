@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>path{stroke:#2563EB}@media (prefers-color-scheme:dark){path{stroke:#60A5FA}}</style>
+  <g fill="none" stroke-width="7" stroke-linejoin="miter" stroke-miterlimit="10">
+    <path d="M33 11H10V53H38"/>
+    <path d="M29 33L38 53 49 11H60"/>
+  </g>
+</svg>
