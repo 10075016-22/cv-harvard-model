@@ -6,25 +6,30 @@ import { useForm, useWatch, type FieldErrors, type Resolver } from "react-hook-f
 import Link from "next/link"
 import { Toaster, toast } from "sonner"
 import { useTheme } from "next-themes"
-import { ChevronsDownUp, ChevronsUpDown, CircleCheck, Download, Eraser, Loader2, RefreshCw } from "lucide-react"
+import { ChevronsDownUp, ChevronsUpDown, CircleCheck, Copy, Download, Eraser, Loader2, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Wordmark } from "@/components/logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Form } from "@/components/ui/form"
+import { AttachmentsSection } from "@/components/attachments-section"
+import { VersionSwitcher } from "@/components/version-switcher"
 import { AnalysisPanel } from "@/components/analysis-panel"
 import { CVFormSections, SECTIONS, setSectionsOpen, type SectionId } from "@/components/cv-form"
 import { CVPreviewPane } from "@/components/cv-preview"
 import { createEmptyCV, cvSchemas, normalizeCV, type CVData, type CVLocale } from "@/types/cv"
 import { fileBaseName, isBlankCV, printableEntries, resolveLocale, splitBullets } from "@/lib/cv-format"
 import type { Rewrite } from "@/lib/cv-analysis"
-import { downloadBlob, loadDraft, saveDraft } from "@/lib/cv-storage"
+import { getFile } from "@/lib/cv-library"
+import { downloadBlob, loadActiveId, loadDraft } from "@/lib/cv-storage"
+import { appendPdfs } from "@/lib/pdf-attachments"
+import { openLibrary, useCVLibrary, type Library } from "@/lib/use-cv-library"
 import { ui } from "@/lib/i18n"
 import { rememberLocale } from "@/lib/locale"
 import { isHexColor, resolveTemplateId, templateHasReferences } from "@/lib/cv-templates"
 import { cn } from "@/lib/utils"
 
 /** Una sección cuenta como completa cuando tiene lo mínimo para aparecer en el CV. */
-function completedSections(data: CVData): Record<SectionId, boolean> {
+function completedSections(data: CVData): Record<Exclude<SectionId, "attachments">, boolean> {
   const entries = printableEntries(data)
   return {
     contact: !!(data.personalInfo.name && data.personalInfo.email && data.personalInfo.phone),
@@ -43,10 +48,19 @@ type LocalCV = { name: string; data: CVData }
 const LOCAL_CV_KEY = "cv-harvard:local-cv"
 const LOCAL_SNAPSHOT_KEY = "cv-harvard:local-cv-snapshot"
 
-/** Recuerda qué archivo local está cargado y con qué contenido, para detectar cuándo cambia en disco. */
-function rememberLocal(file: LocalCV) {
+const LOCAL_VERSION_KEY = "cv-harvard:local-cv-version"
+
+/** Recuerda qué archivo local está cargado, con qué contenido y en qué versión, para detectar cuándo cambia en disco. */
+function rememberLocal(file: LocalCV, versionId: string) {
   window.localStorage.setItem(LOCAL_CV_KEY, file.name)
   window.localStorage.setItem(LOCAL_SNAPSHOT_KEY, JSON.stringify(file.data))
+  window.localStorage.setItem(LOCAL_VERSION_KEY, versionId)
+}
+
+/** El archivo solo se sincroniza con la versión donde se cargó: nunca pisa otra. */
+const isLinkedVersion = (versionId: string | null) => {
+  const linked = window.localStorage.getItem(LOCAL_VERSION_KEY)
+  return !linked || linked === versionId
 }
 
 const changedOnDisk = (file: LocalCV) => JSON.stringify(file.data) !== window.localStorage.getItem(LOCAL_SNAPSHOT_KEY)
@@ -62,11 +76,14 @@ export function CVEditor({
   analysis?: boolean
 }) {
   // El borrador vive en localStorage, que no existe en el servidor: se lee tras montar.
-  const [initialData, setInitialData] = useState<CVData | null>(null)
-  const requestedTemplate = useRef<string | null | undefined>(undefined)
-  const requestedColor = useRef<string | null>(null)
+  const [initial, setInitial] = useState<{ data: CVData; library: Library } | null>(null)
+  const started = useRef(false)
 
   useEffect(() => {
+    // En desarrollo React ejecuta este efecto dos veces; la biblioteca se abre una sola.
+    if (started.current) return
+    started.current = true
+
     const draft = loadDraft()
     const hasDraft = !!draft && !isBlankCV(draft)
     // En desarrollo: el archivo local enlazado es el último elegido; si no hay, el que coincide
@@ -78,42 +95,38 @@ export function CVEditor({
         ? localCVs.find((file) => file.data.personalInfo.name === draft.personalInfo.name && file.data.locale === draft.locale)
         : localCVs[0])
 
-    // El archivo manda cuando no hay nada escrito o cuando cambió en disco desde la última carga.
-    // Un CV nuevo empieza en el idioma elegido; uno ya empezado conserva el suyo.
-    let initial = draft ?? { ...createEmptyCV(), locale: initialLocale }
-    if (linked && (!hasDraft || changedOnDisk(linked))) {
-      rememberLocal(linked)
-      initial = linked.data
-    }
+    // El archivo manda cuando aún no hay nada, o cuando cambió en disco y la versión abierta es la suya.
+    const useLocal = !!linked && (loadActiveId() ? isLinkedVersion(loadActiveId()) && changedOnDisk(linked) : !hasDraft || changedOnDisk(linked))
+    const base = useLocal ? linked.data : draft
 
     // Plantilla elegida en la página de inicio: /editor?template=modern
-    // Se lee una sola vez: en desarrollo React ejecuta este efecto dos veces y la URL ya estaría limpia.
-    if (requestedTemplate.current === undefined) {
-      const params = new URLSearchParams(window.location.search)
-      requestedTemplate.current = params.get("template")
-      requestedColor.current = params.get("color")
-    }
-    const requested = requestedTemplate.current
-    if (requested) {
-      initial = { ...initial, template: resolveTemplateId(requested) }
-      if (isHexColor(requestedColor.current)) initial = { ...initial, color: requestedColor.current }
-      window.history.replaceState(null, "", window.location.pathname)
-    }
-    setInitialData(initial)
+    const params = new URLSearchParams(window.location.search)
+    const template = params.get("template")
+    const color = params.get("color")
+    if (template) window.history.replaceState(null, "", window.location.pathname)
+
+    // Un CV nuevo empieza en el idioma elegido; uno ya empezado conserva el suyo.
+    openLibrary(base, { ...createEmptyCV(), locale: initialLocale }, ui[initialLocale].versions.first).then(({ library, data }) => {
+      if (useLocal) rememberLocal(linked, library.activeId)
+      const styled = template ? { ...data, template: resolveTemplateId(template), ...(isHexColor(color) ? { color } : null) } : data
+      setInitial({ library, data: styled })
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  if (!initialData) return <div className="min-h-screen bg-slate-50 dark:bg-slate-950" />
-  return <Editor initialData={initialData} localCVs={localCVs} initialLocale={initialLocale} analysis={analysis} />
+  if (!initial) return <div className="min-h-screen bg-slate-50 dark:bg-slate-950" />
+  return <Editor initialData={initial.data} library={initial.library} localCVs={localCVs} initialLocale={initialLocale} analysis={analysis} />
 }
 
 function Editor({
   initialData,
+  library: initialLibrary,
   localCVs: initialLocalCVs,
   initialLocale,
   analysis,
 }: {
   initialData: CVData
+  library: Library
   localCVs: LocalCV[]
   initialLocale: CVLocale
   analysis: boolean
@@ -146,6 +159,7 @@ function Editor({
   const [allCollapsed, setAllCollapsed] = useState(false)
   const [activeSection, setActiveSection] = useState<SectionId>("contact")
   const navListRef = useRef<HTMLUListElement>(null)
+  const clickedSection = useRef<{ id: SectionId; at: number } | null>(null)
 
   // La barra de secciones se desliza sola para que la sección activa quede siempre a la vista.
   useEffect(() => {
@@ -158,8 +172,13 @@ function Editor({
 
   // Resalta en la barra la sección que está a la vista mientras se hace scroll.
   useEffect(() => {
+    // Al final de la página las últimas secciones no pueden subir hasta la zona observada:
+    // ahí manda la que se acaba de pulsar o, si se llegó con scroll, la última.
+    const atEnd = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
+    let pinned: SectionId | null = null
     const observer = new IntersectionObserver(
       (entries) => {
+        if (pinned && atEnd()) return
         const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
         if (visible[0]) setActiveSection(visible[0].target.id as SectionId)
       },
@@ -170,7 +189,21 @@ function Editor({
       const element = document.getElementById(id)
       if (element) observer.observe(element)
     })
-    return () => observer.disconnect()
+    const handleScroll = () => {
+      if (!atEnd()) {
+        pinned = null
+        return
+      }
+      const clicked = clickedSection.current
+      if (clicked && performance.now() - clicked.at < 1500) pinned = clicked.id
+      pinned ??= SECTIONS[SECTIONS.length - 1].id
+      setActiveSection(pinned)
+    }
+    window.addEventListener("scroll", handleScroll, { passive: true })
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("scroll", handleScroll)
+    }
   }, [])
   const [localCVs, setLocalCVs] = useState(initialLocalCVs)
   const [localName, setLocalName] = useState(() => window.localStorage.getItem(LOCAL_CV_KEY) ?? "")
@@ -185,10 +218,32 @@ function Editor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale])
 
-  useEffect(() => {
-    const timer = setTimeout(() => saveDraft(data), 300)
-    return () => clearTimeout(timer)
-  }, [data])
+  const saveError = t.versions.saveError
+  const library = useCVLibrary({
+    initial: initialLibrary,
+    data,
+    locale,
+    onOpen: (next) => {
+      // Los "Deshacer" pendientes son de la otra versión: aplicarlos aquí mezclaría los dos CVs.
+      toast.dismiss()
+      form.reset(next)
+    },
+    onSaveError: useCallback(() => void toast.error(saveError, { id: "save-error" }), [saveError]),
+  })
+  const { attachments, includeAttachments } = library
+  const included = includeAttachments ? attachments : []
+
+  const removeVersion = (id: string) => {
+    const name = library.items.find((item) => item.id === id)?.name ?? ""
+    const undo = library.remove(id, t.versions.first)
+    toast(t.versions.removed(name), { action: { label: t.undo, onClick: undo } })
+  }
+
+  const duplicateVersion = (id: string) => {
+    const name = library.items.find((item) => item.id === id)?.name ?? ""
+    library.duplicate(id, t.versions.copy)
+    toast(t.versions.duplicated(name))
+  }
 
   // Se recuerda para toda la app, incluida la página de inicio.
   const setLocale = (next: CVLocale) => {
@@ -224,13 +279,23 @@ function Editor({
 
   const handleClear = () => {
     const previous = form.getValues()
+    const files = attachments
     form.reset({ ...createEmptyCV(), locale })
-    toast(t.cleared, { action: { label: t.undo, onClick: () => form.reset(previous) } })
+    library.setAttachments(() => [])
+    toast(t.cleared, {
+      action: {
+        label: t.undo,
+        onClick: () => {
+          form.reset(previous)
+          library.setAttachments(() => files)
+        },
+      },
+    })
   }
 
   const applyLocal = (file: LocalCV, message: string) => {
     const previous = form.getValues()
-    rememberLocal(file)
+    rememberLocal(file, library.activeId)
     setLocalName(file.name)
     form.reset(file.data)
     toast(message, { action: { label: t.undo, onClick: () => form.reset(previous) } })
@@ -270,7 +335,7 @@ function Editor({
   // Se renueva tras cada render para que los avisos de foco usen siempre el estado más reciente.
   useEffect(() => {
     syncLocalRef.current = async () => {
-      if (!localName || document.visibilityState !== "visible") return
+      if (!localName || !isLinkedVersion(library.activeId) || document.visibilityState !== "visible") return
       try {
         const file = (await fetchLocalCVs()).find((item) => item.name === localName)
         if (file && changedOnDisk(file)) applyLocal(file, t.localReloaded(file.name))
@@ -299,7 +364,20 @@ function Editor({
         import("@react-pdf/renderer"),
         import("@/components/cv-document"),
       ])
-      const blob = await pdf(<CVDocument data={valid} />).toBlob()
+      let blob = await pdf(<CVDocument data={valid} />).toBlob()
+      if (included.length > 0) {
+        const files: Uint8Array[] = []
+        for (const file of included) {
+          const bytes = await getFile(file.id).catch(() => undefined)
+          // Mejor avisar que entregar un documento al que le falta algo.
+          if (!bytes) {
+            toast.error(t.attachments.missing(file.name))
+            return
+          }
+          files.push(bytes)
+        }
+        blob = await appendPdfs(blob, files)
+      }
       downloadBlob(blob, `${fileBaseName(valid)}.pdf`)
       toast.success(t.pdfReady)
     } catch (error) {
@@ -313,7 +391,7 @@ function Editor({
   const handleInvalid = (errors: FieldErrors<CVData>) => {
     toast.error(t.formHasErrors)
     setTab("edit")
-    const first = SECTIONS.find((section) => errors[section.errorKey])
+    const first = SECTIONS.find((section) => section.errorKey && errors[section.errorKey])
     // Se espera un frame para que la columna de edición ya esté visible en móvil.
     if (first) requestAnimationFrame(() => document.getElementById(first.id)?.scrollIntoView({ behavior: "smooth", block: "start" }))
   }
@@ -430,6 +508,22 @@ function Editor({
 
       <main className="mx-auto grid max-w-[1500px] grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className={cn(tab === "preview" && "hidden lg:block")}>
+          <div className="flex items-center justify-between gap-2 pb-2">
+            <VersionSwitcher
+              items={library.items}
+              activeId={library.activeId}
+              locale={locale}
+              t={t}
+              onSelect={library.select}
+              onCreate={() => library.create(t.versions.create)}
+              onDuplicate={duplicateVersion}
+              onRename={library.rename}
+              onRemove={removeVersion}
+            />
+            <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => duplicateVersion(library.activeId)}>
+              <Copy /> {t.versions.duplicate}
+            </Button>
+          </div>
           <nav
             aria-label={t.sectionsNav}
             className="sticky top-[6.75rem] z-20 mb-4 bg-slate-50/95 py-2 backdrop-blur dark:bg-slate-950/95 lg:top-16"
@@ -437,13 +531,17 @@ function Editor({
             <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <ul ref={navListRef} className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {SECTIONS.map(({ id, errorKey }) => {
-                  const hasError = !!errors[errorKey]
+                  const hasError = !!errorKey && !!errors[errorKey]
                   const active = activeSection === id
                   return (
                     <li key={id} className="shrink-0">
                       <a
                         href={`#${id}`}
-                        onClick={() => setSectionsOpen(true, id)}
+                        onClick={() => {
+                          clickedSection.current = { id, at: performance.now() }
+                          setActiveSection(id)
+                          setSectionsOpen(true, id)
+                        }}
                         aria-current={active ? "location" : undefined}
                         className={cn(
                           "flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
@@ -456,7 +554,7 @@ function Editor({
                           aria-hidden
                           className={cn(
                             "size-1.5 rounded-full transition-colors duration-200",
-                            hasError ? "bg-red-500" : completed[id] ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"
+                            hasError ? "bg-red-500" : (id === "attachments" ? attachments.length > 0 : completed[id]) ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"
                           )}
                         />
                         {t.nav[id]}
@@ -482,11 +580,20 @@ function Editor({
             </div>
           </nav>
 
-          {analysis && <AnalysisPanel data={data} locale={locale} t={t} onApply={applyRewrite} />}
+          {analysis && <AnalysisPanel key={library.activeId} data={data} locale={locale} t={t} onApply={applyRewrite} />}
 
           <Form {...form}>
             <form noValidate onSubmit={(event) => event.preventDefault()}>
-              <CVFormSections form={form} t={t} locale={locale} />
+              <CVFormSections form={form} t={t} locale={locale} cvId={library.activeId}>
+                <AttachmentsSection
+                  files={attachments}
+                  include={includeAttachments}
+                  locale={locale}
+                  t={t}
+                  onChange={library.setAttachments}
+                  onIncludeChange={library.setIncludeAttachments}
+                />
+              </CVFormSections>
             </form>
           </Form>
         </div>
@@ -494,6 +601,7 @@ function Editor({
         <aside className={cn("lg:sticky lg:top-20 lg:h-[calc(100vh-6.5rem)]", tab === "edit" && "hidden lg:block")}>
           <CVPreviewPane
             data={previewData}
+            attachments={included}
             t={t}
             onTemplateChange={(id) => {
               form.setValue("template", id, { shouldDirty: true })

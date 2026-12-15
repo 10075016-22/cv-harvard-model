@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { CVData } from "@/types/cv"
 import type { UIText } from "@/lib/i18n"
+import type { Attachment } from "@/lib/cv-library"
 import { cn } from "@/lib/utils"
 import {
   contactLines,
@@ -15,7 +16,7 @@ import {
   splitBullets,
 } from "@/lib/cv-format"
 import * as Popover from "@radix-ui/react-popover"
-import { Camera, Check, ChevronDown, LayoutTemplate } from "lucide-react"
+import { Camera, Check, ChevronDown, LayoutTemplate, Paperclip } from "lucide-react"
 import {
   COLOR_PRESETS,
   TEMPLATE_GROUPS,
@@ -738,8 +739,11 @@ export function CVPreviewPane({
   t,
   onTemplateChange,
   onColorChange,
+  attachments,
 }: {
   data: CVData
+  /** Documentos que irán después del CV al descargar. */
+  attachments: Attachment[]
   t: UIText
   onTemplateChange: (id: TemplateId) => void
   /** Cadena vacía = volver al color propio de la plantilla. */
@@ -784,6 +788,7 @@ export function CVPreviewPane({
         </div>
         <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
           {t.pagesApprox(pages)}
+          {attachments.length > 0 && ` + ${attachments.reduce((total, file) => total + file.pages, 0)} ${t.attachments.inAttachments}`}
         </span>
       </div>
 
@@ -811,6 +816,20 @@ export function CVPreviewPane({
             ))}
           </div>
         </div>
+        {attachments.length > 0 && (
+          <div className="space-y-2 pt-4">
+            <p className="px-1 text-xs font-medium text-slate-600 dark:text-slate-300">{t.attachments.afterCv}</p>
+            <ol className="space-y-2">
+              {attachments.map((file) => (
+                <li key={file.id} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                  <Paperclip className="size-4 shrink-0 text-blue-600 dark:text-blue-300" />
+                  <span className="min-w-0 flex-1 truncate text-slate-900 dark:text-slate-100">{file.name}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{t.attachments.pages(file.pages)}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
       </div>
     </div>
   )

@@ -18,6 +18,7 @@ import {
   GraduationCap,
   GripVertical,
   Languages,
+  Paperclip,
   Plus,
   Trash2,
   Upload,
@@ -54,9 +55,9 @@ import { PhotoCropper } from "@/components/photo-cropper";
 import type { UIText } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-export type SectionId = "contact" | "profile" | "experience" | "education" | "skills" | "complementary" | "languages" | "references";
+export type SectionId = "contact" | "profile" | "experience" | "education" | "skills" | "complementary" | "languages" | "references" | "attachments";
 
-export const SECTIONS: readonly { id: SectionId; icon: LucideIcon; errorKey: keyof CVData }[] = [
+export const SECTIONS: readonly { id: SectionId; icon: LucideIcon; errorKey?: keyof CVData }[] = [
   { id: "contact", icon: User, errorKey: "personalInfo" },
   { id: "profile", icon: FileText, errorKey: "profile" },
   { id: "experience", icon: Briefcase, errorKey: "experience" },
@@ -65,6 +66,8 @@ export const SECTIONS: readonly { id: SectionId; icon: LucideIcon; errorKey: key
   { id: "complementary", icon: Award, errorKey: "complementary" },
   { id: "languages", icon: Languages, errorKey: "languages" },
   { id: "references", icon: Users, errorKey: "references" },
+  // No son parte del CV, así que no tienen validación.
+  { id: "attachments", icon: Paperclip },
 ];
 
 /** Solo enlaces http(s) válidos se pueden abrir; evita esquemas como javascript:. */
@@ -247,8 +250,8 @@ function PhotoField({ form, t }: { form: UseFormReturn<CVData>; t: UIText }) {
   };
 
   return (
-    <div className="flex items-center gap-4 rounded-lg border border-dashed border-slate-200 p-3 dark:border-slate-700">
-      <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800">
+    <div className="flex items-center gap-3 rounded-lg border border-dashed border-slate-200 p-3 sm:gap-4 dark:border-slate-700">
+      <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full sm:size-16 bg-slate-100 text-slate-400 dark:bg-slate-800">
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element -- es un data URL local; next/image no aporta nada aquí.
           <img src={photo} alt="" className="size-full object-cover" />
@@ -374,7 +377,7 @@ function readCollapsed(): SectionId[] {
 }
 
 /** Tarjeta de sección plegable. Recuerda su estado y se abre sola si contiene errores. */
-function Section({
+export function Section({
   id,
   icon: Icon,
   title,
@@ -460,7 +463,7 @@ function Section({
   );
 }
 
-function SortableList({ ids, onMove, children }: { ids: string[]; onMove: (from: number, to: number) => void; children: React.ReactNode }) {
+export function SortableList({ ids, onMove, children }: { ids: string[]; onMove: (from: number, to: number) => void; children: React.ReactNode }) {
   const dndId = useId();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -577,7 +580,21 @@ function EmptyState({ text }: { text: string }) {
 
 const joinParts = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" · ");
 
-export function CVFormSections({ form, t, locale }: { form: UseFormReturn<CVData>; t: UIText; locale: CVLocale }) {
+export function CVFormSections({
+  form,
+  t,
+  locale,
+  cvId,
+  children,
+}: {
+  form: UseFormReturn<CVData>;
+  t: UIText;
+  locale: CVLocale;
+  /** Versión abierta: al cambiarla se olvida la foto original que se estaba encuadrando. */
+  cvId: string;
+  /** Secciones que no forman parte del CV, al final. */
+  children?: React.ReactNode;
+}) {
   const { control } = form;
   // locale es el idioma de la interfaz: los resúmenes de cada entrada son interfaz, no parte del CV.
   const errors = form.formState.errors;
@@ -601,7 +618,7 @@ export function CVFormSections({ form, t, locale }: { form: UseFormReturn<CVData
   return (
     <div className="space-y-5">
       <Section id="contact" icon={User} title={t.contact} hint={t.contactHint} hasError={!!errors.personalInfo} t={t}>
-        <PhotoField form={form} t={t} />
+        <PhotoField key={cvId} form={form} t={t} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField control={control} name="personalInfo.name" label={t.fullName} placeholder={t.fullNamePlaceholder} />
           <TextField control={control} name="personalInfo.title" label={t.professionalTitle} placeholder={t.professionalTitlePlaceholder} />
@@ -849,6 +866,8 @@ export function CVFormSections({ form, t, locale }: { form: UseFormReturn<CVData
         </SortableList>
         <AddButton label={t.addReference} onClick={() => references.append({ ...emptyReference })} />
       </Section>
+
+      {children}
     </div>
   );
 }

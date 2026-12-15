@@ -1,6 +1,7 @@
 import { normalizeCV, type CVData } from "@/types/cv"
 
 const STORAGE_KEY = "cv-harvard:draft"
+const ACTIVE_KEY = "cvit:active-cv"
 
 export function loadDraft(): CVData | null {
   try {
@@ -11,8 +12,19 @@ export function loadDraft(): CVData | null {
   }
 }
 
-export function saveDraft(data: CVData) {
+/** Versión a la que pertenece el borrador. */
+export function loadActiveId(): string | null {
   try {
+    return window.localStorage.getItem(ACTIVE_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** El borrador y su versión se guardan siempre juntos: con dos pestañas abiertas no se mezclan. */
+export function saveDraft(data: CVData, id?: string) {
+  try {
+    if (id) window.localStorage.setItem(ACTIVE_KEY, id)
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
   } catch {
     // Almacenamiento lleno o bloqueado (modo privado): el formulario sigue funcionando sin autoguardado.
