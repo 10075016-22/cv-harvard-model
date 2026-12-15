@@ -4,7 +4,17 @@
  * No usa librerías ni depende de React: calcula los trazos y `components/vit.tsx` los dibuja.
  */
 
-export type VitAction = "idle" | "wave" | "point" | "work" | "celebrate"
+export type VitAction = "idle" | "wave" | "point" | "work" | "celebrate" | "walk" | "dazzle"
+
+/** Cómo camina. Lo marca quien lo desplaza, para que los pies no patinen. */
+export type VitGait = {
+  /** Pasos dados, en ciclos completos. */
+  stride: number
+}
+/** Lo que se adelanta cada pie respecto a la cadera, en unidades del dibujo. */
+const FOOTSTEP = 18
+/** Lo que avanza en un ciclo de dos pasos. */
+export const VIT_STRIDE = FOOTSTEP * 4
 
 export const VIT_PARTS = ["ground", "confettiLight", "confetti", "lines", "arm", "legs", "body", "root", "arrow", "eyes"] as const
 export type VitPart = (typeof VIT_PARTS)[number]
@@ -19,6 +29,8 @@ const REST = {
   upperAngle: -75.4, upperLength: 95, foreAngle: 0, foreLength: 15, handAngle: 0, handLength: 15,
   // Brazo izquierdo.
   armAngle: 125, elbowAngle: 100, armLength: 17,
+  // Punta de los pies: -1 hacia la izquierda (como en el logo), 1 hacia donde camina.
+  toes: -1,
   foot1X: 40, foot1Y: 144, foot2X: 66, foot2Y: 144, airborne: 0, kick1: 0, kick2: 0,
   lookX: 0, lookY: 0, open: 1, happy: 0,
   arrow: 0, page: 0,
@@ -28,12 +40,14 @@ type Pose = Record<Joint, number>
 type Point = [number, number]
 
 const BODY = [4.2, 0.5], ARM = [3.6, 0.38], HAND = [5, 0.32], FOOT = [7, 0.7], EYE = [7, 0.75], LID = [16, 0.9], POP = [5, 0.4]
+/** Al caminar los pies siguen el paso exacto, sin el retraso del muelle. */
+const STEPPING = [24, 1]
 /** Frecuencia (Hz) y amortiguación de cada muelle: cuanto menor la segunda, más rebota. */
 const SPRINGS: Record<Joint, number[]> = {
   x: BODY, y: BODY, lean: BODY, squash: BODY,
   upperAngle: ARM, upperLength: ARM, foreAngle: ARM, foreLength: ARM, handAngle: HAND, handLength: HAND,
   armAngle: ARM, elbowAngle: HAND, armLength: ARM,
-  foot1X: FOOT, foot1Y: FOOT, foot2X: FOOT, foot2Y: FOOT, airborne: FOOT, kick1: ARM, kick2: ARM,
+  toes: FOOT, foot1X: FOOT, foot1Y: FOOT, foot2X: FOOT, foot2Y: FOOT, airborne: FOOT, kick1: ARM, kick2: ARM,
   lookX: EYE, lookY: EYE, open: LID, happy: EYE,
   arrow: POP, page: BODY,
 }
@@ -52,9 +66,9 @@ const within = (time: number, from: number, to: number) => time >= from && time 
 const reach = ([x, y]: Point, angle: number, length: number): Point => [x + cos(angle * RAD) * length, y + sin(angle * RAD) * length]
 const toPath = (points: Point[]) => "M" + points.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L")
 
-const DURATION: Record<VitAction, number> = { idle: 9, wave: 3.8, point: 4.2, work: 5.6, celebrate: 5 }
+const DURATION: Record<VitAction, number> = { idle: 9, wave: 3.8, point: 4.2, work: 5.6, celebrate: 5, walk: Infinity, dazzle: 3.6 }
 /** Momento más expresivo de cada gesto: es la imagen fija cuando se pide menos movimiento. */
-const STILL_AT: Record<VitAction, number> = { idle: 0.02, wave: 1.3, point: 1, work: 3.9, celebrate: 1.62 }
+const STILL_AT: Record<VitAction, number> = { idle: 0.02, wave: 1.3, point: 1, work: 3.9, celebrate: 1.62, walk: 0.5, dazzle: 1 }
 const LINE_TIME = 0.98
 const LINE_Y = [48, 64, 80, 96]
 
@@ -76,6 +90,7 @@ export class VitEngine {
   private writing = -1
   /** Hacia dónde mira, de -1 a 1 en cada eje; null = al frente. */
   look: Point | null = null
+  gait: VitGait = { stride: 0 }
 
   constructor(
     private action: VitAction,
@@ -88,6 +103,11 @@ export class VitEngine {
     if (action === this.action) return
     this.action = action
     this.restart()
+  }
+
+  /** Caminar es el único gesto que no termina solo. */
+  get walking() {
+    return this.action === "walk"
   }
 
   private restart() {
@@ -167,6 +187,40 @@ export class VitEngine {
       } else if (t < 4.35) Object.assign(to, { lean: -7, x: -5, y: 7, foreAngle: 20, foreLength: 30, handAngle: 60, happy: 1 })
       else if (t < 4.9) Object.assign(to, { lean: 8, upperAngle: -60, foreAngle: -25, handAngle: -40, foreLength: 26, handLength: 22, page: 1, happy: 1, armAngle: 180 })
       else this.lines = [0, 0, 0, 0]
+    } else if (this.action === "walk") {
+      const { stride } = this.gait
+      const swing = sin(stride * 2 * PI)
+      const foot = (offset: number) => {
+        const phase = (((stride + offset) % 1) + 1) % 1
+        // Medio ciclo apoyado, yendo hacia atrás; el otro medio en el aire, adelantándose.
+        const planted = phase < 0.5
+        const x = planted ? mix(FOOTSTEP, -FOOTSTEP, phase * 2) : mix(-FOOTSTEP, FOOTSTEP, ease(phase, 0.5, 1))
+        return { x: 53 + x, y: 144 - (planted ? 0 : sin((phase - 0.5) * 2 * PI) * 10) }
+      }
+      const one = foot(0)
+      const two = foot(0.5)
+      Object.assign(to, {
+        toes: 1, foot1X: one.x, foot1Y: one.y, foot2X: two.x, foot2Y: two.y,
+        y: 2 + abs(swing) * 3, lean: 3, lookX: 5, lookY: 1,
+        upperAngle: -74 + swing * 4, foreAngle: 4 + swing * 16, handAngle: 12 + swing * 22,
+        armAngle: 95 - swing * 26, elbowAngle: 70 - swing * 30,
+      })
+    } else if (this.action === "dazzle") {
+      // Lo ilumina el foco: da un respingo, se tapa con el brazo, se asoma y saluda.
+      to.toes = 1
+      const [x, y] = this.look ?? [0, 0]
+      if (t < 0.24) Object.assign(to, { y: -9, squash: 1.12, lean: -8, open: 1.35, armAngle: 200, elbowAngle: 230, upperAngle: -66, foreAngle: -40, handAngle: -40 })
+      else if (t < 1.6) {
+        const shiver = sin(t * 34) * 0.8
+        Object.assign(to, { x: -4 + shiver, y: 5, squash: 0.94, lean: -8, open: 0.14, armAngle: 282, elbowAngle: 362, armLength: 30, upperAngle: -68, foreAngle: 30, handAngle: 60 })
+      } else if (t < 2.2) Object.assign(to, { lean: -3, open: 0.6, armAngle: 265, elbowAngle: 340, armLength: 27, lookX: x * 6, lookY: y * 6 })
+      else {
+        const swing = sin((t - 2.2) * PI * 3.8)
+        Object.assign(to, {
+          happy: 1, y: abs(swing) * 2.5, lean: -4 + swing * 2.5,
+          upperAngle: -80 + swing * 4, foreAngle: -62 + swing * 26, handAngle: -62 + swing * 58, foreLength: 19, handLength: 19,
+        })
+      }
     } else {
       if (t < 0.34) Object.assign(to, { y: 17, squash: 0.78, upperAngle: -50, foreAngle: 60, handAngle: 80, armAngle: 80, elbowAngle: 70, open: 0.6 })
       else if (t < 1.06) Object.assign(to, { airborne: 1, squash: 1.1, happy: 1, kick1: 45, kick2: -35, upperAngle: -84, foreAngle: -70, handAngle: -70, armAngle: 215, elbowAngle: 235, armLength: 20 })
@@ -218,7 +272,8 @@ export class VitEngine {
     const { pose, velocity } = this
     const before = velocity.y + velocity.lean * 0.8
     for (const joint of JOINTS) {
-      const [frequency, damping] = SPRINGS[joint]
+      const stepping = this.action === "walk" && SPRINGS[joint] === FOOT && joint !== "toes"
+      const [frequency, damping] = stepping ? STEPPING : SPRINGS[joint]
       const w = 2 * PI * frequency
       velocity[joint] += (w * w * (to[joint] - pose[joint]) - 2 * damping * w * velocity[joint]) * dt
       pose[joint] += velocity[joint] * dt
@@ -282,8 +337,8 @@ export class VitEngine {
       const distance = max(0.01, Math.hypot(dx, dy))
       const bend = distance < 30 ? Math.sqrt(900 - distance * distance) / 2 : 0
       const knee: Point = [(hip[0] + foot[0]) / 2 - (dy / distance) * bend, (hip[1] + foot[1]) / 2 + (dx / distance) * bend]
-      const toe = 180 + air * (pose.lean + this.flip + kick) + (clamp((144 - footY) / 14) * (1 - air) * 0.5) / RAD
-      return toPath([hip, knee, foot, reach(foot, toe, 13)])
+      const tilt = air * (pose.lean + this.flip + kick) + (clamp((144 - footY) / 14) * (1 - air) * 0.5) / RAD
+      return toPath([hip, knee, foot, reach(foot, tilt, 13 * pose.toes)])
     }
 
     const happy = clamp(pose.happy)

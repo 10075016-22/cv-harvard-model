@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, type CSSProperties, type Ref } from "react"
 import { VIT_PARTS, VIT_VIEWBOX, VitEngine, type VitAction, type VitFrame, type VitPart } from "@/lib/vit"
 import { useMediaQuery } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
@@ -13,6 +13,43 @@ const COLOR: Record<VitPart, string> = {
   ground: "stroke-slate-300 dark:stroke-slate-700",
   confettiLight: sky, confetti: blue, lines: sky, arm: blue, legs: blue, body: blue, root: blue, arrow: blue,
   eyes: "stroke-slate-900 dark:stroke-slate-50",
+}
+
+const still = new VitEngine("idle").tick(0)
+
+/** Lleva un fotograma calculado a los trazos ya dibujados, sin pasar por React. */
+export function paintVit(svg: SVGSVGElement, frame: VitFrame) {
+  for (const path of svg.children) {
+    const part = path.getAttribute("data-part") as VitPart
+    path.setAttribute("d", frame[part])
+    if (part === "lines") path.setAttribute("opacity", String(frame.linesOpacity))
+  }
+}
+
+/** De -1 a 1 en cada eje: hacia dónde queda el puntero desde la cara de Vit. */
+export function lookToward(svg: SVGSVGElement, event: PointerEvent): [number, number] {
+  const box = svg.getBoundingClientRect()
+  const toward = (distance: number, range: number) => Math.min(1, Math.max(-1, distance / range))
+  return [toward(event.clientX - box.left - box.width * 0.37, 320), toward(event.clientY - box.top - box.height * 0.55, 260)]
+}
+
+/** El dibujo sin movimiento. Primer pintado, también en el servidor: el logo en reposo. */
+export function VitFigure({ onPaper = false, className, ref, style }: { onPaper?: boolean; className?: string; ref?: Ref<SVGSVGElement>; style?: CSSProperties }) {
+  return (
+    <svg ref={ref} viewBox={VIT_VIEWBOX} aria-hidden style={style} className={cn("pointer-events-none shrink-0 overflow-visible", className)}>
+      {VIT_PARTS.map((part) => (
+        <path
+          key={part}
+          data-part={part}
+          d={still[part]}
+          fill="none"
+          strokeWidth={WIDTH[part]}
+          strokeMiterlimit={6}
+          className={onPaper ? COLOR[part].split(" ")[0] : COLOR[part]}
+        />
+      ))}
+    </svg>
+  )
 }
 
 /**
@@ -35,21 +72,13 @@ export function Vit({
   const svgRef = useRef<SVGSVGElement>(null)
   const engineRef = useRef<VitEngine | null>(null)
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)")
-  // Primer dibujo, también en el servidor: el logo en reposo.
-  const [initial] = useState(() => new VitEngine("idle").tick(0))
 
   useEffect(() => {
     const svg = svgRef.current
     if (!svg) return
-    const paths = new Map(VIT_PARTS.map((part) => [part, svg.querySelector(`[data-part="${part}"]`)]))
-    const paint = (frame: VitFrame) => {
-      for (const part of VIT_PARTS) paths.get(part)?.setAttribute("d", frame[part])
-      paths.get("lines")?.setAttribute("opacity", String(frame.linesOpacity))
-    }
-
     if (reduced) {
       engineRef.current = null
-      paint(new VitEngine(action, loop).still())
+      paintVit(svg, new VitEngine(action, loop).still())
       return
     }
 
@@ -60,7 +89,7 @@ export function Vit({
     let request = 0
     let last = 0
     const run = (now: number) => {
-      paint(engine.tick(Math.min(0.05, last ? (now - last) / 1000 : 0.016)))
+      paintVit(svg, engine.tick(Math.min(0.05, last ? (now - last) / 1000 : 0.016)))
       last = now
       request = requestAnimationFrame(run)
     }
@@ -73,9 +102,7 @@ export function Vit({
 
     const follow = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return
-      const box = svg.getBoundingClientRect()
-      const toward = (distance: number, range: number) => Math.min(1, Math.max(-1, distance / range))
-      engine.look = [toward(event.clientX - box.left - box.width * 0.37, 320), toward(event.clientY - box.top - box.height * 0.55, 260)]
+      engine.look = lookToward(svg, event)
     }
     window.addEventListener("pointermove", follow, { passive: true })
     return () => {
@@ -85,19 +112,5 @@ export function Vit({
     }
   }, [action, loop, reduced])
 
-  return (
-    <svg ref={svgRef} viewBox={VIT_VIEWBOX} aria-hidden className={cn("pointer-events-none shrink-0 overflow-visible", className)}>
-      {VIT_PARTS.map((part) => (
-        <path
-          key={part}
-          data-part={part}
-          d={initial[part]}
-          fill="none"
-          strokeWidth={WIDTH[part]}
-          strokeMiterlimit={6}
-          className={onPaper ? COLOR[part].split(" ")[0] : COLOR[part]}
-        />
-      ))}
-    </svg>
-  )
+  return <VitFigure ref={svgRef} onPaper={onPaper} className={className} />
 }

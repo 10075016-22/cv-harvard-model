@@ -420,7 +420,7 @@ function Editor({
       <Toaster position="bottom-center" richColors closeButton theme={isDark ? "dark" : "light"} />
 
       <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-950/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-3 px-4 max-[319px]:gap-1.5 max-[319px]:px-2 sm:px-6">
           <Link
             href="/"
             aria-label={t.backHome}

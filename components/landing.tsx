@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { Wordmark } from "@/components/logo"
 import { PointerSpotlight } from "@/components/pointer-spotlight"
+import { VitWalk } from "@/components/vit-walk"
 import { Reveal, ScrollProgress } from "@/components/reveal"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { HeroShowcase, Stats, TemplateCarousel } from "@/components/landing-parts"
@@ -32,7 +33,7 @@ const REPO_URL = "https://github.com/10075016-22/cv-harvard-model"
 const FEATURE_ICONS: LucideIcon[] = [GraduationCap, Eye, FileCheck2, Lock, Languages, MousePointerClick]
 
 const primaryButton =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
 
 function hasSavedCV() {
   const draft = loadDraft()
@@ -65,12 +66,13 @@ export function Landing({ initialLocale, aiAnalysis }: { initialLocale: CVLocale
       </div>
 
       <PointerSpotlight />
+      <VitWalk />
 
       <header className="relative z-10 mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
           <Wordmark className="h-9 text-slate-900 dark:text-slate-100" />
         </Link>
-        <nav className="ml-6 hidden items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300 md:flex">
+        <nav className="ml-6 hidden items-center gap-4 whitespace-nowrap text-sm font-medium text-slate-600 dark:text-slate-300 md:flex lg:gap-6">
           <a href="#features" className="transition-colors hover:text-slate-900 dark:hover:text-white">{t.navFeatures}</a>
           <a href="#templates" className="transition-colors hover:text-slate-900 dark:hover:text-white">{t.navTemplates}</a>
           <a href="#how" className="transition-colors hover:text-slate-900 dark:hover:text-white">{t.navHow}</a>
@@ -96,7 +98,7 @@ export function Landing({ initialLocale, aiAnalysis }: { initialLocale: CVLocale
             ))}
           </div>
           <ThemeToggle labels={{ dark: t.darkMode, light: t.lightMode }} />
-          <Link href="/editor" className={cn(primaryButton, "h-9 px-3.5 text-sm")}>
+          <Link href="/editor" className={cn(primaryButton, "h-9 px-3.5 text-sm max-[374px]:hidden")}>
             {t.cta}
           </Link>
         </div>

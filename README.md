@@ -17,7 +17,7 @@ Build your CV in the browser, pick a template and download it as a PDF. No sign-
 - **Optional references.** Professional or personal, at the end of the CV.
 - **Custom color** in the creative templates.
 - **Job posting comparison (in testing).** Uses Gemini to see which requirements of a posting the CV covers and to suggest wording improvements. Off by default.
-- **Vit, the character.** The logo with eyes, arms and feet. Vit greets you on an empty CV, works while the PDF is generated and shows the way on the 404 page. It never appears in the CV or the PDF.
+- **Vit, the character.** The logo with eyes, arms and feet. Vit strolls between the sections of the home page (and is dazzled when the pointer lights it up), greets you on an empty CV, works while the PDF is generated and shows the way on the 404 page. It never appears in the CV or the PDF.
 - **Light and dark mode.**
 
 ## Screenshots
@@ -180,6 +180,7 @@ components/
   analysis-panel.tsx        Job posting comparison panel
   photo-cropper.tsx         Photo framing
   vit.tsx                   Draws Vit, the character
+  vit-walk.tsx              Vit strolling through the home page
   pointer-spotlight.tsx     Light that follows the pointer on the home page
   landing.tsx               Home page
   landing-parts.tsx         Hero, carousel and figures of the home page

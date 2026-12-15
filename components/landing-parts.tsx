@@ -7,6 +7,7 @@ import useEmblaCarousel from "embla-carousel-react"
 import Autoplay from "embla-carousel-autoplay"
 import { ArrowLeft, ArrowRight, Camera, FileDown, Languages, Palette, Pause, Play } from "lucide-react"
 import { TemplateThumbnail } from "@/components/cv-preview"
+import { Vit } from "@/components/vit"
 import { TEMPLATE_IDS, templateHasPhoto, type TemplateId } from "@/lib/cv-templates"
 import type { LandingText } from "@/lib/landing-content"
 import { ui } from "@/lib/i18n"
@@ -47,7 +48,7 @@ export function HeroShowcase({ sample, locale, t }: { sample: CVData; locale: CV
 
   return (
     <div
-      className="relative mx-auto w-full max-w-[540px] animate-in fade-in slide-in-from-bottom-8 duration-1000"
+      className="relative mx-auto mt-8 w-full max-w-[540px] lg:mt-0 animate-in fade-in slide-in-from-bottom-8 duration-1000"
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
       onKeyDown={(event) => {
@@ -57,7 +58,11 @@ export function HeroShowcase({ sample, locale, t }: { sample: CVData; locale: CV
     >
       <div aria-hidden className="landing-glow pointer-events-none absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-blue-500/25 via-sky-400/20 to-cyan-300/20 blur-2xl" />
 
+      {/* Sin movimiento, Vit se queda de pie sobre la hoja; si no, desde aquí empieza su paseo (components/vit-walk.tsx). */}
+      {reducedMotion && <Vit action="wave" className="absolute bottom-full right-4 -mb-1 w-28 sm:right-10 sm:w-32 [&_[data-part=ground]]:hidden" />}
+
       <div
+        data-vit-start
         role="img"
         aria-label={t.previewAlt}
         className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-blue-900/10 dark:border-slate-700"
@@ -123,9 +128,9 @@ export function HeroShowcase({ sample, locale, t }: { sample: CVData; locale: CV
 
       {/* Etiquetas flotantes: cosas que la app hace de verdad */}
       <FloatingChip className="-top-4 left-8" icon={Palette} delay="0s">{t.chips.templates}</FloatingChip>
-      <FloatingChip className="-right-4 top-32 sm:-right-8" icon={Camera} delay="1.2s">{t.chips.photo}</FloatingChip>
-      <FloatingChip className="-left-4 bottom-36 sm:-left-8" icon={Languages} delay="2.1s">{t.chips.languages}</FloatingChip>
-      <FloatingChip className="-right-6 bottom-24 sm:-right-10" icon={FileDown} delay="0.6s">{t.chips.pdf}</FloatingChip>
+      <FloatingChip className="-right-4 top-32 sm:-right-8 lg:-right-4 xl:-right-8" icon={Camera} delay="1.2s">{t.chips.photo}</FloatingChip>
+      <FloatingChip className="-left-4 bottom-36 sm:-left-8 lg:-left-4 xl:-left-8" icon={Languages} delay="2.1s">{t.chips.languages}</FloatingChip>
+      <FloatingChip className="-right-6 bottom-24 sm:-right-10 lg:-right-4 xl:-right-10" icon={FileDown} delay="0.6s">{t.chips.pdf}</FloatingChip>
     </div>
   )
 }
