@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { Wordmark } from "@/components/logo"
+import { PointerSpotlight } from "@/components/pointer-spotlight"
 import { Reveal, ScrollProgress } from "@/components/reveal"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { HeroShowcase, Stats, TemplateCarousel } from "@/components/landing-parts"
@@ -62,6 +63,8 @@ export function Landing({ initialLocale, aiAnalysis }: { initialLocale: CVLocale
         <div className="absolute left-1/2 top-[-220px] h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-br from-blue-200/70 via-sky-200/50 to-transparent blur-3xl dark:from-blue-600/25 dark:via-sky-600/15" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(100,116,139,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(100,116,139,0.08)_1px,transparent_1px)] bg-[size:44px_44px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
       </div>
+
+      <PointerSpotlight />
 
       <header className="relative z-10 mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">

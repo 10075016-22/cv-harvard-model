@@ -16,8 +16,9 @@ import { VersionSwitcher } from "@/components/version-switcher"
 import { AnalysisPanel } from "@/components/analysis-panel"
 import { CVFormSections, SECTIONS, setSectionsOpen, type SectionId } from "@/components/cv-form"
 import { CVPreviewPane } from "@/components/cv-preview"
+import { Vit } from "@/components/vit"
 import { createEmptyCV, cvSchemas, normalizeCV, type CVData, type CVLocale } from "@/types/cv"
-import { fileBaseName, isBlankCV, printableEntries, resolveLocale, splitBullets } from "@/lib/cv-format"
+import { fileBaseName, isBlankCV, printableEntries, resolveLocale, safeFileName, splitBullets } from "@/lib/cv-format"
 import type { Rewrite } from "@/lib/cv-analysis"
 import { getFile } from "@/lib/cv-library"
 import { downloadBlob, loadActiveId, loadDraft } from "@/lib/cv-storage"
@@ -48,6 +49,7 @@ type LocalCV = { name: string; data: CVData }
 const LOCAL_CV_KEY = "cv-harvard:local-cv"
 const LOCAL_SNAPSHOT_KEY = "cv-harvard:local-cv-snapshot"
 
+const DOWNLOAD_TOAST = "download"
 const LOCAL_VERSION_KEY = "cv-harvard:local-cv-version"
 
 /** Recuerda qué archivo local está cargado, con qué contenido y en qué versión, para detectar cuándo cambia en disco. */
@@ -64,6 +66,17 @@ const isLinkedVersion = (versionId: string | null) => {
 }
 
 const changedOnDisk = (file: LocalCV) => JSON.stringify(file.data) !== window.localStorage.getItem(LOCAL_SNAPSHOT_KEY)
+
+/** Aviso de la descarga: el mismo Vit trabaja mientras se genera el PDF y celebra al terminar. */
+function showDownload(text: string, done: boolean) {
+  toast(
+    <span className="flex items-center gap-3">
+      <Vit action={done ? "celebrate" : "work"} loop={!done} className="-my-2 w-14" />
+      {text}
+    </span>,
+    { id: DOWNLOAD_TOAST, duration: done ? 4000 : Infinity }
+  )
+}
 
 export function CVEditor({
   localCVs = [],
@@ -358,6 +371,7 @@ function Editor({
 
   const handleDownload = async (valid: CVData) => {
     setExporting(true)
+    showDownload(t.generating, false)
     try {
       // El motor de PDF pesa bastante: se carga solo cuando se va a descargar.
       const [{ pdf }, { CVDocument }] = await Promise.all([
@@ -371,6 +385,7 @@ function Editor({
           const bytes = await getFile(file.id).catch(() => undefined)
           // Mejor avisar que entregar un documento al que le falta algo.
           if (!bytes) {
+            toast.dismiss(DOWNLOAD_TOAST)
             toast.error(t.attachments.missing(file.name))
             return
           }
@@ -378,10 +393,11 @@ function Editor({
         }
         blob = await appendPdfs(blob, files)
       }
-      downloadBlob(blob, `${fileBaseName(valid)}.pdf`)
-      toast.success(t.pdfReady)
+      downloadBlob(blob, `${safeFileName(library.active.name) || fileBaseName(valid)}.pdf`)
+      showDownload(t.pdfReady, true)
     } catch (error) {
       console.error(error)
+      toast.dismiss(DOWNLOAD_TOAST)
       toast.error(t.pdfError)
     } finally {
       setExporting(false)
@@ -477,6 +493,7 @@ function Editor({
             type="button"
             size="sm"
             disabled={exporting}
+            aria-label={exporting ? t.generating : t.downloadPdf}
             onClick={form.handleSubmit(handleDownload, handleInvalid)}
             className="bg-blue-600 text-white hover:bg-blue-700"
           >

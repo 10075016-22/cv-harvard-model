@@ -116,6 +116,10 @@ export function isBlankCV(data: CVData) {
   )
 }
 
+/** Además de estar en blanco, no tiene ni un dato de contacto ni una foto: nadie ha escrito nada todavía. */
+export const isUntouchedCV = (data: CVData) =>
+  isBlankCV(data) && Object.values(data.personalInfo).every((value) => !value?.trim())
+
 /** Las dos líneas de una referencia, además del nombre: cargo y empresa, y datos de contacto. */
 export const referenceLines = (item: CVData["references"][number]) => ({
   role: [item.position, item.company].filter((part) => part?.trim()).join(", "),
@@ -134,3 +138,9 @@ export function fileBaseName(data: Pick<CVData, "personalInfo">) {
     .replace(/^_+|_+$/g, "")
   return name ? `${name}_CV` : "CV"
 }
+
+/** Nombre de una versión sin los caracteres que los sistemas de archivos no aceptan. */
+export const safeFileName = (name: string) =>
+  name
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
+    .replace(/^[\s.]+|[\s.]+$/g, "")

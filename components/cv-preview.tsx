@@ -4,12 +4,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { CVData } from "@/types/cv"
 import type { UIText } from "@/lib/i18n"
 import type { Attachment } from "@/lib/cv-library"
+import { Vit } from "@/components/vit"
 import { cn } from "@/lib/utils"
 import {
   contactLines,
   type ContactPart,
   dateRange,
   getLabels,
+  isUntouchedCV,
   languagesLine,
   printableEntries,
   referenceLines,
@@ -754,7 +756,10 @@ export function CVPreviewPane({
   const [scale, setScale] = useState(1)
   const [pages, setPages] = useState(1)
   const templateId = resolveTemplateId(data.template)
-  const { paddingY } = getTemplate(templateId)
+  const { paddingX, paddingY, sidebarBg, sidebarWidth, sidebarGap } = getTemplate(templateId)
+  // Con barra lateral de color, Vit se coloca en la parte blanca.
+  const whiteFrom = sidebarBg ? paddingX + sidebarWidth + sidebarGap : 0
+  const untouched = isUntouchedCV(data)
 
   useEffect(() => {
     const container = containerRef.current
@@ -793,7 +798,19 @@ export function CVPreviewPane({
       </div>
 
       <div ref={containerRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden rounded-lg">
-        <div style={{ height: paperHeight * scale }}>
+        <div className="relative" style={{ height: paperHeight * scale }}>
+          {/* Va encima de la hoja, no dentro: no forma parte del CV ni del PDF. */}
+          <div
+            className={cn(
+              "pointer-events-none absolute right-0 z-10 flex flex-col items-center px-4 text-center transition-opacity duration-300",
+              !untouched && "invisible opacity-0 [transition:opacity_.3s,visibility_0s_.3s]"
+            )}
+            style={{ top: PAGE_HEIGHT * scale * 0.27, left: whiteFrom * scale }}
+          >
+            {untouched && <Vit action="wave" onPaper className="w-32 sm:w-40" />}
+            <p className="mt-2 text-sm font-semibold text-slate-900">{t.vitHello}</p>
+            <p className="mt-0.5 max-w-60 text-sm text-slate-600">{t.vitHint}</p>
+          </div>
           <div
             className="relative origin-top-left overflow-hidden bg-white shadow-md ring-1 ring-slate-200 dark:ring-slate-700"
             style={{ width: PAGE_WIDTH, height: paperHeight, transform: `scale(${scale})` }}

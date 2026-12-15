@@ -24,7 +24,7 @@ const es = {
     removed: (name: string) => `Se eliminó "${name}"`,
     duplicated: (name: string) => `Estás editando una copia de "${name}"`,
     edited: "Editado",
-    hint: "Se guardan en este navegador. El nombre es solo para ti: no sale en el PDF.",
+    hint: "Se guardan en este navegador. El PDF se descarga con el nombre de la versión.",
     saveError: "No se pudo guardar esta versión en el navegador. Descarga el PDF para no perder tus cambios.",
   },
   attachments: {
@@ -158,6 +158,9 @@ const es = {
   pagesApprox: (pages: number) => (pages === 1 ? "≈ 1 página" : `≈ ${pages} páginas`),
   pageLabel: (page: number) => `Página ${page}`,
   previewName: "Tu nombre",
+  vitHello: "Hola, soy Vit",
+  vitHint: "Escribe tu nombre y tu CV irá apareciendo aquí.",
+  notFound: { title: "Esta página no existe", text: "El editor está por aquí.", action: "Ir al editor" },
   sectionsNav: "Secciones",
   sectionHasErrors: "tiene errores",
   nav: {
@@ -331,7 +334,7 @@ const en: UIText = {
     removed: (name: string) => `Deleted "${name}"`,
     duplicated: (name: string) => `You are editing a copy of "${name}"`,
     edited: "Edited",
-    hint: "They are saved in this browser. The name is only for you: it is not in the PDF.",
+    hint: "They are saved in this browser. The PDF is downloaded with the name of the version.",
     saveError: "Could not save this version in the browser. Download the PDF so you do not lose your changes.",
   },
   attachments: {
@@ -465,6 +468,9 @@ const en: UIText = {
   pagesApprox: (pages: number) => (pages === 1 ? "≈ 1 page" : `≈ ${pages} pages`),
   pageLabel: (page: number) => `Page ${page}`,
   previewName: "Your name",
+  vitHello: "Hi, I'm Vit",
+  vitHint: "Type your name and your CV will take shape here.",
+  notFound: { title: "This page does not exist", text: "The editor is this way.", action: "Go to the editor" },
   sectionsNav: "Sections",
   sectionHasErrors: "has errors",
   nav: {

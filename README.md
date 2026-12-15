@@ -17,6 +17,7 @@ Build your CV in the browser, pick a template and download it as a PDF. No sign-
 - **Optional references.** Professional or personal, at the end of the CV.
 - **Custom color** in the creative templates.
 - **Job posting comparison (in testing).** Uses Gemini to see which requirements of a posting the CV covers and to suggest wording improvements. Off by default.
+- **Vit, the character.** The logo with eyes, arms and feet. Vit greets you on an empty CV, works while the PDF is generated and shows the way on the 404 page. It never appears in the CV or the PDF.
 - **Light and dark mode.**
 
 ## Screenshots
@@ -86,12 +87,13 @@ Sections and entries can be collapsed, and entries are reordered by dragging. Wh
 
 ### CV versions
 
-The selector above the sections shows the CV that is open. From there you can create, rename, duplicate, open or delete versions. The name is only for you: it does not appear in the PDF.
+The selector above the sections shows the CV that is open. From there you can create, rename, duplicate, open or delete versions. The PDF is downloaded with the name of the version.
 
 ### Attached documents
 
 - Up to 10 MB per file and 25 MB in total for each version.
 - They are added in the order of the list, which you can change by dragging.
+- Their pages are scaled to the size of the CV pages, without distortion. Landscape pages stay landscape.
 - Uncheck **Include when downloading** to get only the CV without losing the documents.
 - The preview lists the attachments but does not show their pages.
 - Password-protected or damaged PDFs cannot be added.
@@ -164,6 +166,7 @@ GEMINI_MODEL=gemini-3.5-flash-lite # optional, this is the default
 app/
   page.tsx                  Home page
   editor/page.tsx           Editor
+  not-found.tsx             404 page
   api/local-cvs/            Reads data/*.json (development only)
   api/analyze/              Compares the CV with a job posting using Gemini
   icon.svg                  Favicon
@@ -176,6 +179,8 @@ components/
   cv-document.tsx           The same page as a PDF
   analysis-panel.tsx        Job posting comparison panel
   photo-cropper.tsx         Photo framing
+  vit.tsx                   Draws Vit, the character
+  pointer-spotlight.tsx     Light that follows the pointer on the home page
   landing.tsx               Home page
   landing-parts.tsx         Hero, carousel and figures of the home page
   ui/                       Base components: buttons, fields, tooltip
@@ -192,6 +197,7 @@ lib/
   i18n.ts                   Interface texts in Spanish and English
   landing-content.ts        Home page texts and sample CV
   brand.ts                  Product name
+  vit.ts                    Vit's gestures and movement
 types/cv.ts                 CV schema and validation
 ```
 
