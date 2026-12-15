@@ -12,6 +12,8 @@ export const labels = {
     education: "Educación",
     skills: "Habilidades",
     complementary: "Certificaciones y cursos",
+    references: "Referencias",
+    referenceKind: { work: "Laboral", personal: "Personal" },
     languages: "Idiomas",
     about: "Sobre mí",
     contact: { location: "Ubicación", phone: "Teléfono", email: "Correo", linkedin: "LinkedIn", website: "Sitio web" },
@@ -24,6 +26,8 @@ export const labels = {
     education: "Education",
     skills: "Skills",
     complementary: "Certifications & courses",
+    references: "References",
+    referenceKind: { work: "Professional", personal: "Personal" },
     languages: "Languages",
     about: "About me",
     contact: { location: "Location", phone: "Phone", email: "Email", linkedin: "LinkedIn", website: "Website" },
@@ -98,6 +102,7 @@ export function printableEntries(data: CVData) {
     skills: data.skills.filter((item) => item.category || item.items.length > 0),
     languages: data.languages.filter((item) => item.language),
     complementary: data.complementary.filter((item) => item.title || item.institution),
+    references: data.references.filter((item) => item.name),
   }
 }
 
@@ -110,6 +115,12 @@ export function isBlankCV(data: CVData) {
     Object.values(entries).every((list) => list.length === 0)
   )
 }
+
+/** Las dos líneas de una referencia, además del nombre: cargo y empresa, y datos de contacto. */
+export const referenceLines = (item: CVData["references"][number]) => ({
+  role: [item.position, item.company].filter((part) => part?.trim()).join(", "),
+  contact: [item.phone, item.email].filter((part) => part?.trim()).join("  •  "),
+})
 
 export const languagesLine = (languages: CVData["languages"]) =>
   languages.map((item) => (item.level ? `${item.language} (${item.level})` : item.language)).join(", ")

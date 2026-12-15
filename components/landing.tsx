@@ -17,7 +17,7 @@ import { Wordmark } from "@/components/logo"
 import { Reveal, ScrollProgress } from "@/components/reveal"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { HeroShowcase, Stats, TemplateCarousel } from "@/components/landing-parts"
-import { landingText, sampleCV } from "@/lib/landing-content"
+import { getLandingText, sampleCV } from "@/lib/landing-content"
 import { loadDraft } from "@/lib/cv-storage"
 import { rememberLocale } from "@/lib/locale"
 import { useClientValue } from "@/lib/hooks"
@@ -38,7 +38,7 @@ function hasSavedCV() {
   return !!draft && !isBlankCV(draft)
 }
 
-export function Landing({ initialLocale }: { initialLocale: CVLocale }) {
+export function Landing({ initialLocale, aiAnalysis }: { initialLocale: CVLocale; aiAnalysis: boolean }) {
   // El idioma llega ya resuelto desde el servidor (cookie), así no cambia a la vista al cargar.
   const [locale, setLocaleState] = useState<CVLocale>(initialLocale)
   const setLocale = (next: CVLocale) => {
@@ -47,7 +47,7 @@ export function Landing({ initialLocale }: { initialLocale: CVLocale }) {
   }
   // Con un CV ya empezado en este navegador, el botón principal invita a continuarlo.
   const hasDraft = useClientValue(hasSavedCV, false)
-  const t = landingText[locale]
+  const t = getLandingText(locale, aiAnalysis)
 
   useEffect(() => {
     document.documentElement.lang = locale

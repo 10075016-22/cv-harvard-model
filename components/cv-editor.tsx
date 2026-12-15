@@ -11,14 +11,16 @@ import { Button } from "@/components/ui/button"
 import { Wordmark } from "@/components/logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Form } from "@/components/ui/form"
+import { AnalysisPanel } from "@/components/analysis-panel"
 import { CVFormSections, SECTIONS, setSectionsOpen, type SectionId } from "@/components/cv-form"
 import { CVPreviewPane } from "@/components/cv-preview"
 import { createEmptyCV, cvSchemas, normalizeCV, type CVData, type CVLocale } from "@/types/cv"
-import { fileBaseName, isBlankCV, printableEntries, resolveLocale } from "@/lib/cv-format"
+import { fileBaseName, isBlankCV, printableEntries, resolveLocale, splitBullets } from "@/lib/cv-format"
+import type { Rewrite } from "@/lib/cv-analysis"
 import { downloadBlob, loadDraft, saveDraft } from "@/lib/cv-storage"
 import { ui } from "@/lib/i18n"
 import { rememberLocale } from "@/lib/locale"
-import { isHexColor, resolveTemplateId } from "@/lib/cv-templates"
+import { isHexColor, resolveTemplateId, templateHasReferences } from "@/lib/cv-templates"
 import { cn } from "@/lib/utils"
 
 /** Una sección cuenta como completa cuando tiene lo mínimo para aparecer en el CV. */
@@ -32,6 +34,7 @@ function completedSections(data: CVData): Record<SectionId, boolean> {
     skills: entries.skills.length > 0,
     complementary: entries.complementary.length > 0,
     languages: entries.languages.length > 0,
+    references: entries.references.length > 0,
   }
 }
 
@@ -48,7 +51,16 @@ function rememberLocal(file: LocalCV) {
 
 const changedOnDisk = (file: LocalCV) => JSON.stringify(file.data) !== window.localStorage.getItem(LOCAL_SNAPSHOT_KEY)
 
-export function CVEditor({ localCVs = [], initialLocale = "es" }: { localCVs?: LocalCV[]; initialLocale?: CVLocale }) {
+export function CVEditor({
+  localCVs = [],
+  initialLocale = "es",
+  analysis = false,
+}: {
+  localCVs?: LocalCV[]
+  initialLocale?: CVLocale
+  /** Muestra la comparación con una vacante (necesita la API de Gemini configurada). */
+  analysis?: boolean
+}) {
   // El borrador vive en localStorage, que no existe en el servidor: se lee tras montar.
   const [initialData, setInitialData] = useState<CVData | null>(null)
   const requestedTemplate = useRef<string | null | undefined>(undefined)
@@ -92,17 +104,19 @@ export function CVEditor({ localCVs = [], initialLocale = "es" }: { localCVs?: L
   }, [])
 
   if (!initialData) return <div className="min-h-screen bg-slate-50 dark:bg-slate-950" />
-  return <Editor initialData={initialData} localCVs={localCVs} initialLocale={initialLocale} />
+  return <Editor initialData={initialData} localCVs={localCVs} initialLocale={initialLocale} analysis={analysis} />
 }
 
 function Editor({
   initialData,
   localCVs: initialLocalCVs,
   initialLocale,
+  analysis,
 }: {
   initialData: CVData
   localCVs: LocalCV[]
   initialLocale: CVLocale
+  analysis: boolean
 }) {
   // Un solo idioma para todo (interfaz y hoja): el que la persona eligió en el encabezado,
   // aquí o en la página de inicio. Solo cambia cuando ella lo cambia.
@@ -131,6 +145,16 @@ function Editor({
   const [exporting, setExporting] = useState(false)
   const [allCollapsed, setAllCollapsed] = useState(false)
   const [activeSection, setActiveSection] = useState<SectionId>("contact")
+  const navListRef = useRef<HTMLUListElement>(null)
+
+  // La barra de secciones se desliza sola para que la sección activa quede siempre a la vista.
+  useEffect(() => {
+    const list = navListRef.current
+    const link = list?.querySelector<HTMLElement>(`a[href="#${activeSection}"]`)
+    if (!list || !link) return
+    const offset = link.getBoundingClientRect().left - list.getBoundingClientRect().left
+    list.scrollTo({ left: list.scrollLeft + offset - (list.clientWidth - link.offsetWidth) / 2, behavior: "smooth" })
+  }, [activeSection])
 
   // Resalta en la barra la sección que está a la vista mientras se hace scroll.
   useEffect(() => {
@@ -139,7 +163,8 @@ function Editor({
         const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
         if (visible[0]) setActiveSection(visible[0].target.id as SectionId)
       },
-      { rootMargin: "-140px 0px -55% 0px" }
+      // En móvil la cabecera lleva además las pestañas, así que la zona tapada por arriba es mayor.
+      { rootMargin: `-${window.matchMedia("(min-width: 1024px)").matches ? 140 : 172}px 0px -55% 0px` }
     )
     SECTIONS.forEach(({ id }) => {
       const element = document.getElementById(id)
@@ -169,6 +194,32 @@ function Editor({
   const setLocale = (next: CVLocale) => {
     rememberLocale(next)
     setUiLocale(next)
+  }
+
+  /** Cambia una línea por la propuesta aceptada. Se busca por su texto, porque las entradas pueden haberse reordenado. */
+  const applyRewrite = ({ lineId, original, suggestion }: Rewrite) => {
+    const replace = (from: string, to: string) => {
+      if (lineId === "profile") {
+        if (form.getValues("profile").trim() !== from) return false
+        form.setValue("profile", to, { shouldDirty: true })
+        return true
+      }
+      const entries = form.getValues("experience")
+      const index = entries.findIndex((entry) => splitBullets(entry.description).includes(from))
+      if (index < 0) return false
+      let done = false
+      const description = entries[index].description
+        .split("\n")
+        .map((line) => {
+          if (done || splitBullets(line)[0] !== from) return line
+          done = true
+          return to
+        })
+        .join("\n")
+      form.setValue(`experience.${index}.description`, description, { shouldDirty: true })
+      return true
+    }
+    return replace(original, suggestion) ? () => void replace(suggestion, original) : null
   }
 
   const handleClear = () => {
@@ -384,7 +435,7 @@ function Editor({
             className="sticky top-[6.75rem] z-20 mb-4 bg-slate-50/95 py-2 backdrop-blur dark:bg-slate-950/95 lg:top-16"
           >
             <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <ul className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <ul ref={navListRef} className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {SECTIONS.map(({ id, errorKey }) => {
                   const hasError = !!errors[errorKey]
                   const active = activeSection === id
@@ -431,6 +482,8 @@ function Editor({
             </div>
           </nav>
 
+          {analysis && <AnalysisPanel data={data} locale={locale} t={t} onApply={applyRewrite} />}
+
           <Form {...form}>
             <form noValidate onSubmit={(event) => event.preventDefault()}>
               <CVFormSections form={form} t={t} locale={locale} />
@@ -442,7 +495,11 @@ function Editor({
           <CVPreviewPane
             data={previewData}
             t={t}
-            onTemplateChange={(id) => form.setValue("template", id, { shouldDirty: true })}
+            onTemplateChange={(id) => {
+              form.setValue("template", id, { shouldDirty: true })
+              // Que no parezca que se borraron al pasar a una plantilla que no las lleva.
+              if (!templateHasReferences(id) && printableEntries(data).references.length > 0) toast(t.referencesHiddenToast)
+            }}
             onColorChange={(color) => form.setValue("color", color, { shouldDirty: true })}
           />
         </aside>

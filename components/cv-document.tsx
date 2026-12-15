@@ -7,6 +7,7 @@ import {
   getLabels,
   languagesLine,
   printableEntries,
+  referenceLines,
   splitBullets,
   type ContactPart,
 } from '@/lib/cv-format';
@@ -344,7 +345,7 @@ export function CVDocument({ data }: { data: CVData }) {
   const styles = stylesFor(template);
   const info = data.personalInfo;
   const dateColumn = template.layout === 'dateColumn';
-  const { experience, education, skills, languages, complementary } = printableEntries(data);
+  const { experience, education, skills, languages, complementary, references } = printableEntries(data);
   const skillLines = [
     ...skills.map((item) => ({ label: item.category, text: item.items.join(', ') })),
     ...(languages.length > 0 ? [{ label: t.languages, text: languagesLine(languages) }] : []),
@@ -456,6 +457,36 @@ export function CVDocument({ data }: { data: CVData }) {
     );
   });
 
+  const referenceNodes = (template.references ? references : []).map((item, index) => {
+    const { role, contact } = referenceLines(item);
+    const kind = t.referenceKind[item.kind];
+    const details = (
+      <>
+        {role ? <Text>{role}</Text> : null}
+        {contact ? <Text>{contact}</Text> : null}
+      </>
+    );
+    return (
+      <View key={index} style={index > 0 ? styles.entry : undefined} wrap={false}>
+        {index === 0 && <Text style={styles.sectionTitle}>{t.references}</Text>}
+        {dateColumn ? (
+          <View style={styles.columns}>
+            <Text style={styles.dateColumn}>{kind}</Text>
+            <View style={styles.columnMain}>
+              <Text style={styles.bold}>{item.name}</Text>
+              {details}
+            </View>
+          </View>
+        ) : (
+          <>
+            <Row styles={styles} left={<Text style={styles.bold}>{item.name}</Text>} right={kind} />
+            {details}
+          </>
+        )}
+      </View>
+    );
+  });
+
   const sidePhoto = template.photo === 'sidebar' && info.photo ? info.photo : null;
   const skillOnlyNodes = skills.map((item, index) => (
     <View key={index} wrap={false}>
@@ -547,6 +578,7 @@ export function CVDocument({ data }: { data: CVData }) {
               {educationNodes}
               {!template.sidebarSkills && skillOnlyNodes}
               {complementaryNodes}
+              {referenceNodes}
             </View>
           </View>
         ) : (
@@ -556,6 +588,7 @@ export function CVDocument({ data }: { data: CVData }) {
             {educationNodes}
             {skillNodes}
             {complementaryNodes}
+            {referenceNodes}
           </>
         )}
       </Page>

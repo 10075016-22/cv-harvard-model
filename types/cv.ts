@@ -5,6 +5,9 @@ import { TEMPLATE_IDS, isHexColor, resolveTemplateId } from "@/lib/cv-templates"
 export const LOCALES = ["es", "en"] as const
 export type CVLocale = (typeof LOCALES)[number]
 
+/** Laboral o personal. */
+export const REFERENCE_KINDS = ["work", "personal"] as const
+
 // Única fuente de verdad del esquema: la usan el formulario, la vista previa y el PDF.
 const createCvSchema = (m: UIText["errors"]) => z.object({
   locale: z.enum(LOCALES).optional(),
@@ -59,6 +62,15 @@ const createCvSchema = (m: UIText["errors"]) => z.object({
     isCurrent: z.boolean().default(false),
     type: z.string().min(1, m.type),
   })),
+  // Opcional y al final de la hoja; las plantillas de formato Harvard no la muestran.
+  references: z.array(z.object({
+    name: z.string().min(1, m.name),
+    kind: z.enum(REFERENCE_KINDS),
+    position: z.string().optional(),
+    company: z.string().optional(),
+    phone: z.string().optional(),
+    email: z.string().email(m.email).optional().or(z.literal("")),
+  })),
 })
 
 // Mismo esquema por idioma; solo cambian los mensajes de validación.
@@ -99,6 +111,15 @@ export const emptyComplementary: CVData["complementary"][number] = {
   type: "",
 }
 
+export const emptyReference: CVData["references"][number] = {
+  name: "",
+  kind: "work",
+  position: "",
+  company: "",
+  phone: "",
+  email: "",
+}
+
 export function createEmptyCV(): CVData {
   return {
     locale: "es",
@@ -120,6 +141,7 @@ export function createEmptyCV(): CVData {
     skills: [{ ...emptySkill }],
     languages: [{ ...emptyLanguage }],
     complementary: [],
+    references: [],
   }
 }
 
@@ -138,7 +160,7 @@ const records = (value: unknown) =>
 export function normalizeCV(raw: unknown): CVData | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
   const data = raw as Record<string, unknown>
-  const known = ["personalInfo", "profile", "education", "experience", "skills", "languages", "complementary"]
+  const known = ["personalInfo", "profile", "education", "experience", "skills", "languages", "complementary", "references"]
   if (!known.some((key) => key in data)) return null
 
   const info = (data.personalInfo && typeof data.personalInfo === "object" ? data.personalInfo : {}) as Record<string, unknown>
@@ -192,6 +214,14 @@ export function normalizeCV(raw: unknown): CVData | null {
       endDate: str(item.endDate),
       isCurrent: item.isCurrent === true,
       type: str(item.type),
+    })),
+    references: records(data.references).map((item) => ({
+      name: str(item.name),
+      kind: item.kind === "personal" ? ("personal" as const) : ("work" as const),
+      position: str(item.position),
+      company: str(item.company),
+      phone: str(item.phone),
+      email: str(item.email),
     })),
   }
 }

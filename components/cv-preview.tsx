@@ -11,6 +11,7 @@ import {
   getLabels,
   languagesLine,
   printableEntries,
+  referenceLines,
   splitBullets,
 } from "@/lib/cv-format"
 import * as Popover from "@radix-ui/react-popover"
@@ -196,7 +197,7 @@ export function CVPaper({ data, namePlaceholder }: { data: CVData; namePlacehold
   const t = getLabels(data.locale)
   const template = getTemplate(data.template, data.color)
   const info = data.personalInfo
-  const { experience, education, skills, languages, complementary } = printableEntries(data)
+  const { experience, education, skills, languages, complementary, references } = printableEntries(data)
   const entryStyle = (index: number) => (index > 0 ? { marginTop: template.entryGap } : undefined)
   const dateColumn = template.layout === "dateColumn"
   const sidebar = template.layout === "sidebar"
@@ -299,6 +300,40 @@ export function CVPaper({ data, namePlaceholder }: { data: CVData; namePlacehold
               </div>
             ) : (
               <Row left={text} right={dateRange(item, data.locale)} />
+            )}
+          </div>
+        )
+      })}
+    </section>
+  )
+
+  const referencesSection = template.references && references.length > 0 && (
+    <section>
+      <SectionTitle template={template}>{t.references}</SectionTitle>
+      {references.map((item, index) => {
+        const { role, contact } = referenceLines(item)
+        const kind = t.referenceKind[item.kind]
+        const details = (
+          <>
+            {role && <p>{role}</p>}
+            {contact && <p className="whitespace-pre-wrap break-words">{contact}</p>}
+          </>
+        )
+        return (
+          <div key={index} data-block style={entryStyle(index)}>
+            {dateColumn ? (
+              <div className="flex">
+                <p className="shrink-0 pr-3" style={columnStyle}>{kind}</p>
+                <div className="min-w-0 flex-1">
+                  <p><strong style={strong}>{item.name}</strong></p>
+                  {details}
+                </div>
+              </div>
+            ) : (
+              <>
+                <Row left={<strong style={strong}>{item.name}</strong>} right={kind} />
+                {details}
+              </>
             )}
           </div>
         )
@@ -439,6 +474,7 @@ export function CVPaper({ data, namePlaceholder }: { data: CVData; namePlacehold
             {educationSection}
             {!template.sidebarSkills && skillsSection(skillOnlyLines)}
             {complementarySection}
+            {referencesSection}
           </div>
         </div>
       ) : (
@@ -448,6 +484,7 @@ export function CVPaper({ data, namePlaceholder }: { data: CVData; namePlacehold
           {educationSection}
           {skillsSection([...skillOnlyLines, ...languageLine])}
           {complementarySection}
+          {referencesSection}
         </>
       )}
     </div>

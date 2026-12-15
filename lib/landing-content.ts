@@ -13,7 +13,7 @@ const es = {
     "Escribe tu experiencia, elige una plantilla y mira cómo queda mientras la completas. Descárgala en PDF cuando esté lista.",
   ctaPrimary: "Crear mi CV gratis",
   ctaSecondary: "Ver en GitHub",
-  heroNote: "No necesitas cuenta. Tus datos se quedan en tu navegador.",
+  heroNote: "No necesitas cuenta. Tu CV se guarda en tu navegador.",
   featuresTitle: "Qué incluye",
   featuresText: "Lo que hace la aplicación hoy.",
   features: [
@@ -99,6 +99,7 @@ const es = {
     { question: "¿Dónde se guardan mis datos?", answer: "En tu navegador, en este equipo. No se envían a ningún servidor ni hay cuentas. Por eso mismo, si borras los datos del navegador o cambias de equipo, tu CV no estará allí: descarga el PDF cuando lo termines." },
     { question: "¿Sirve para filtros ATS?", answer: "No lo hemos probado con programas de selección de personal, así que no podemos prometerlo. Lo que sí podemos decir es qué contiene el PDF: texto real (no una imagen), títulos de sección con nombres comunes y palabras sin partir." },
     { question: "¿Puedo poner una foto?", answer: "Sí. La subes, la encuadras y aparece en las plantillas que la admiten, marcadas con un icono de cámara. En las demás no se muestra, aunque queda guardada." },
+    { question: "¿Puedo añadir referencias?", answer: "Sí, laborales o personales. Es una sección opcional que va al final de la hoja. Las plantillas Harvard y Compacta no la muestran, aunque los datos quedan guardados." },
     { question: "¿Puedo hacerlo en inglés?", answer: "Sí. Al cambiar el idioma cambian la interfaz, los títulos de sección y el formato de las fechas. El contenido lo escribes tú: la app no traduce." },
     { question: "¿Puedo cambiar de plantilla después?", answer: "Cuando quieras. El contenido es el mismo en todas, así que cambias de plantilla o de color con un clic y vuelves a descargar." },
     { question: "¿En qué formato se descarga?", answer: "En PDF tamaño A4, con tu nombre en el nombre del archivo." },
@@ -129,7 +130,7 @@ const en: LandingText = {
     "Write your experience, pick a template and watch it take shape as you fill it in. Download it as a PDF when it is ready.",
   ctaPrimary: "Build my CV for free",
   ctaSecondary: "View on GitHub",
-  heroNote: "No account needed. Your data stays in your browser.",
+  heroNote: "No account needed. Your CV is saved in your browser.",
   featuresTitle: "What is included",
   featuresText: "What the app does today.",
   features: [
@@ -215,6 +216,7 @@ const en: LandingText = {
     { question: "Where is my data stored?", answer: "In your browser, on this device. Nothing is sent to a server and there are no accounts. For the same reason, if you clear your browser data or switch devices your CV will not be there: download the PDF when you finish." },
     { question: "Does it work with ATS filters?", answer: "We have not tested it with recruiting software, so we cannot promise that. What we can say is what the PDF contains: real text (not a picture), section titles with common names and unbroken words." },
     { question: "Can I add a photo?", answer: "Yes. Upload it, frame it, and it appears in the templates that support one, marked with a camera icon. In the others it is not shown, though it stays saved." },
+    { question: "Can I add references?", answer: "Yes, professional or personal. It is an optional section at the end of the sheet. The Harvard and Compact templates do not show it, though the details stay saved." },
     { question: "Can I write it in English?", answer: "Yes. Switching language changes the interface, the section titles and the date format. You write the content yourself: the app does not translate." },
     { question: "Can I change template later?", answer: "Whenever you like. The content is the same in all of them, so you switch template or color in one click and download again." },
     { question: "What format does it download in?", answer: "As an A4 PDF, with your name in the file name." },
@@ -232,6 +234,25 @@ const en: LandingText = {
 }
 
 export const landingText: Record<CVLocale, LandingText> = { es, en }
+
+// Con el análisis de IA encendido, la respuesta sobre los datos tiene que contarlo.
+const STORAGE_WITH_AI = {
+  es: [
+    "No se envían a ningún servidor ni hay cuentas.",
+    "No hay cuentas ni guardamos copias. Solo sale texto de tu CV si usas la comparación con una vacante, una función en pruebas que lo envía a Google Gemini, sin tu nombre ni tu contacto, y te pide permiso antes.",
+  ],
+  en: [
+    "Nothing is sent to a server and there are no accounts.",
+    "There are no accounts and we keep no copies. Text from your CV only leaves it if you use the job posting comparison, a feature in testing that sends it to Google Gemini, without your name or contact details, and asks for permission first.",
+  ],
+} as const
+
+export function getLandingText(locale: CVLocale, aiAnalysis: boolean): LandingText {
+  const text = landingText[locale]
+  if (!aiAnalysis) return text
+  const [without, withAI] = STORAGE_WITH_AI[locale]
+  return { ...text, faq: text.faq.map((item) => ({ ...item, answer: item.answer.replace(without, withAI) })) }
+}
 
 // Silueta neutra para las plantillas con foto: la persona de ejemplo es ficticia.
 const SAMPLE_PHOTO =
@@ -293,6 +314,7 @@ export const sampleCV: Record<CVLocale, CVData> = {
       { language: "Español", level: "Nativo" },
       { language: "Inglés", level: "B2" },
     ],
+    references: [],
     complementary: [
       { title: "Certificación en Diseño UX", institution: "Instituto de Diseño Digital", startDate: "2021-06", endDate: "2021-06", isCurrent: false, type: "Certificación" },
     ],
@@ -351,6 +373,7 @@ export const sampleCV: Record<CVLocale, CVData> = {
       { language: "English", level: "Native" },
       { language: "Spanish", level: "B2" },
     ],
+    references: [],
     complementary: [
       { title: "UX Design Certificate", institution: "Digital Design Institute", startDate: "2021-06", endDate: "2021-06", isCurrent: false, type: "Certification" },
     ],

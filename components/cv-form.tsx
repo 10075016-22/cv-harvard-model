@@ -22,6 +22,7 @@ import {
   Trash2,
   Upload,
   User,
+  Users,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -41,17 +42,19 @@ import {
   emptyEducation,
   emptyExperience,
   emptyLanguage,
+  emptyReference,
   emptySkill,
+  REFERENCE_KINDS,
   type CVData,
   type CVLocale,
 } from "@/types/cv";
 import { dateRange, splitBullets } from "@/lib/cv-format";
-import { getTemplate, resolveTemplateId, templateHasPhoto } from "@/lib/cv-templates";
+import { getTemplate, resolveTemplateId, templateHasPhoto, templateHasReferences } from "@/lib/cv-templates";
 import { PhotoCropper } from "@/components/photo-cropper";
 import type { UIText } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-export type SectionId = "contact" | "profile" | "experience" | "education" | "skills" | "complementary" | "languages";
+export type SectionId = "contact" | "profile" | "experience" | "education" | "skills" | "complementary" | "languages" | "references";
 
 export const SECTIONS: readonly { id: SectionId; icon: LucideIcon; errorKey: keyof CVData }[] = [
   { id: "contact", icon: User, errorKey: "personalInfo" },
@@ -61,6 +64,7 @@ export const SECTIONS: readonly { id: SectionId; icon: LucideIcon; errorKey: key
   { id: "skills", icon: Wrench, errorKey: "skills" },
   { id: "complementary", icon: Award, errorKey: "complementary" },
   { id: "languages", icon: Languages, errorKey: "languages" },
+  { id: "references", icon: Users, errorKey: "references" },
 ];
 
 /** Solo enlaces http(s) válidos se pueden abrir; evita esquemas como javascript:. */
@@ -418,7 +422,7 @@ function Section({
       id={id}
       aria-labelledby={`${id}-title`}
       className={cn(
-        "scroll-mt-36 rounded-xl border bg-white shadow-sm dark:bg-slate-900",
+        "scroll-mt-44 rounded-xl lg:scroll-mt-36 border bg-white shadow-sm dark:bg-slate-900",
         hasError ? "border-red-300 dark:border-red-500/50" : "border-slate-200 dark:border-slate-800"
       )}
     >
@@ -583,6 +587,8 @@ export function CVFormSections({ form, t, locale }: { form: UseFormReturn<CVData
   const skills = useFieldArray({ control, name: "skills" });
   const complementary = useFieldArray({ control, name: "complementary" });
   const languages = useFieldArray({ control, name: "languages" });
+  const references = useFieldArray({ control, name: "references" });
+  const showsReferences = templateHasReferences(resolveTemplateId(form.watch("template")));
 
   /** Elimina y ofrece deshacer en un toast, en vez de pedir confirmación antes. */
   const removeWithUndo = <T,>(item: T, remove: () => void, restore: (item: T) => void) => {
@@ -785,6 +791,63 @@ export function CVFormSections({ form, t, locale }: { form: UseFormReturn<CVData
           })}
         </SortableList>
         <AddButton label={t.addLanguage} onClick={() => languages.append({ ...emptyLanguage })} />
+      </Section>
+
+      <Section
+        id="references"
+        icon={Users}
+        title={t.references}
+        hint={showsReferences ? t.referencesHint : t.referencesHiddenHint}
+        count={references.fields.length}
+        hasError={!!errors.references}
+        t={t}
+      >
+        {references.fields.length === 0 && <EmptyState text={t.emptySection} />}
+        <SortableList ids={references.fields.map((item) => item.id)} onMove={references.move}>
+          {references.fields.map((item, index) => {
+            const value = form.watch(`references.${index}`);
+            return (
+              <Entry
+                key={item.id}
+                id={item.id}
+                t={t}
+                title={value?.name || ""}
+                subtitle={joinParts(value ? t.referenceKinds[value.kind] : undefined, value?.position, value?.company)}
+                hasError={!!errors.references?.[index]}
+                onRemove={() => removeWithUndo(form.getValues(`references.${index}`), () => references.remove(index), (removed) => references.insert(index, removed))}
+              >
+                <TextField control={control} name={`references.${index}.name`} label={t.referenceName} placeholder={t.referenceNamePlaceholder} />
+                <FormField
+                  control={control}
+                  name={`references.${index}.kind`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t.referenceKind}</FormLabel>
+                      <FormControl>
+                        <select
+                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:text-sm"
+                          {...field}
+                        >
+                          {REFERENCE_KINDS.map((kind) => (
+                            <option key={kind} value={kind}>
+                              {t.referenceKinds[kind]}
+                            </option>
+                          ))}
+                        </select>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <TextField control={control} name={`references.${index}.position`} label={t.referencePosition} placeholder={t.referencePositionPlaceholder} />
+                <TextField control={control} name={`references.${index}.company`} label={t.referenceCompany} placeholder={t.companyPlaceholder} />
+                <TextField control={control} name={`references.${index}.phone`} label={t.referencePhone} placeholder={t.phonePlaceholder} />
+                <TextField control={control} name={`references.${index}.email`} label={t.referenceEmail} placeholder={t.referenceEmailPlaceholder} type="email" />
+              </Entry>
+            );
+          })}
+        </SortableList>
+        <AddButton label={t.addReference} onClick={() => references.append({ ...emptyReference })} />
       </Section>
     </div>
   );

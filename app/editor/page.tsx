@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { cookies } from "next/headers"
 import { CVEditor } from "@/components/cv-editor"
+import { aiAnalysisEnabled } from "@/lib/ai-switch"
 import { loadLocalCVs } from "@/lib/local-cvs"
 import { LOCALE_COOKIE, parseLocale } from "@/lib/locale"
 
@@ -17,5 +18,5 @@ export const dynamic = "force-dynamic"
 export default async function EditorPage() {
   // Idioma con el que empieza un CV nuevo: el que la persona eligió en la página de inicio.
   const locale = parseLocale((await cookies()).get(LOCALE_COOKIE)?.value) ?? "es"
-  return <CVEditor localCVs={await loadLocalCVs()} initialLocale={locale} />
+  return <CVEditor localCVs={await loadLocalCVs()} initialLocale={locale} analysis={aiAnalysisEnabled()} />
 }

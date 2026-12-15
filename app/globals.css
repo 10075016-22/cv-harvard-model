@@ -131,3 +131,19 @@ html.theme-fade * {
 @media (prefers-reduced-motion: reduce) {
   .landing-float, .landing-glow, .landing-gradient { animation: none; }
 }
+
+/* Un diálogo modal desactiva los clics fuera de él; los toasts deben seguir respondiendo (Deshacer). */
+[data-sonner-toast] {
+  pointer-events: auto;
+}
+
+/* Análisis de vacante: línea que recorre la hoja mientras se espera la respuesta. */
+@keyframes analysis-scan {
+  0%, 100% { top: 4%; }
+  50% { top: 94%; }
+}
+.analysis-scan { animation: analysis-scan 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .analysis-scan { animation: none; }
+}

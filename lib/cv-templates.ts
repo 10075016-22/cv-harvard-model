@@ -96,6 +96,8 @@ export type CVTemplate = {
   sideSectionSize: number
   /** El contacto de la lateral lleva etiqueta (Teléfono, Correo…) sobre cada dato. */
   sidebarContactLabels: boolean
+  /** Muestra la sección de referencias, si la persona añadió alguna. */
+  references: boolean
   /** El perfil se titula "Sobre mí". */
   aboutTitle: boolean
   /** rows: dos líneas con lugar y fechas a la derecha. dateFirst: fechas en negrita arriba, luego cargo y empresa. */
@@ -159,6 +161,7 @@ const harvard: CVTemplate = {
   sidebarGap: 24,
   sideSectionSize: 0,
   sidebarContactLabels: false,
+  references: true,
   aboutTitle: false,
   entryStyle: "rows",
   skillsAsBullets: false,
@@ -172,7 +175,7 @@ const sans = { font: "sans", paddingX: 44, paddingY: 38, bodySize: 9.5, lineHeig
 
 const definitions: Record<TemplateId, CVTemplate> = {
   // Clásica de Harvard: serif, encabezado centrado, todo en negro.
-  harvard,
+  harvard: { ...harvard, references: false },
   // Sans serif, encabezado a la izquierda y color en nombre y títulos.
   modern: {
     ...harvard,
@@ -211,6 +214,7 @@ const definitions: Record<TemplateId, CVTemplate> = {
   // Harvard más apretada: letra y márgenes menores para que quepa más por página.
   compact: {
     ...harvard,
+    references: false,
     paddingX: 32,
     paddingY: 28,
     bodySize: 9.5,
@@ -464,6 +468,7 @@ const definitions: Record<TemplateId, CVTemplate> = {
 
 /** Qué plantillas muestran foto: sirve para avisar en el selector y al subir una. */
 export const templateHasPhoto = (id: TemplateId) => definitions[id].photo !== "none"
+export const templateHasReferences = (id: TemplateId) => definitions[id].references
 export const defaultColorOf = (id: TemplateId) => definitions[id].defaultColor
 export const templateIsColorable = (id: TemplateId) => definitions[id].colorable
 
