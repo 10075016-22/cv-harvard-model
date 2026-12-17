@@ -96,6 +96,8 @@ const es = {
     appliedToast: "Texto actualizado",
     lineChanged: "Ese texto ya cambió en tu CV. Vuelve a analizar para actualizar la propuesta.",
     again: "Analizar otra vacante",
+    reanalyze: "Volver a analizar",
+    outdated: "Aplicaste cambios: vuelve a analizar para ver el porcentaje con tu CV actual.",
     errors: {
       quota: "Esta función está en pruebas y ya llegó a su límite de uso. Inténtalo más tarde; tu CV sigue igual.",
       unavailable: "Esta función está en construcción y ahora no está disponible. Tu CV sigue igual.",
@@ -406,6 +408,8 @@ const en: UIText = {
     appliedToast: "Text updated",
     lineChanged: "That text already changed in your CV. Analyze again to refresh the suggestion.",
     again: "Analyze another posting",
+    reanalyze: "Analyze again",
+    outdated: "You applied changes: analyze again to see the score for your current CV.",
     errors: {
       quota: "This feature is in testing and has reached its usage limit. Try again later; your CV is unchanged.",
       unavailable: "This feature is under construction and is not available right now. Your CV is unchanged.",

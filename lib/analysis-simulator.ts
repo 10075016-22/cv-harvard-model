@@ -53,7 +53,8 @@ export async function simulate(request: AnalysisRequest): Promise<ModelOutput | 
 
   const rewrites = request.lines.slice(0, 2).map((line) => ({
     lineId: line.id,
-    suggestion: `${line.text.replace(/\.$/, "")} (${en ? "simulated" : "simulado"}).`,
+    // Sin acumular marcas si la línea ya viene de aplicar otra propuesta simulada.
+    suggestion: `${line.text.replace(/\s*\((simulated|simulado)\)/g, "").replace(/\.$/, "")} (${en ? "simulated" : "simulado"}).`,
     reason: en ? "Simulated reason." : "Motivo simulado.",
   }))
   return { isJobPosting: true, requirements, rewrites }

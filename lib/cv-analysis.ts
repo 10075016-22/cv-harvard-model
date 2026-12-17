@@ -54,8 +54,8 @@ function redact(text: string, name: string) {
 }
 
 const CONTEXT_LABELS = {
-  es: { title: "Cargo", total: "Experiencia total según las fechas", job: "Trabajo", education: "Educación", skills: "Habilidades", language: "Idioma", certificate: "Certificación o curso", years: "años", months: "meses" },
-  en: { title: "Title", total: "Total experience according to the dates", job: "Job", education: "Education", skills: "Skills", language: "Language", certificate: "Certificate or course", years: "years", months: "months" },
+  es: { title: "Cargo", total: "Experiencia total según las fechas", job: "Trabajo", education: "Educación", skills: "Habilidades", language: "Idioma", certificate: "Certificación o curso", year: "año", years: "años", month: "mes", months: "meses" },
+  en: { title: "Title", total: "Total experience according to the dates", job: "Job", education: "Education", skills: "Skills", language: "Language", certificate: "Certificate or course", year: "year", years: "years", month: "month", months: "months" },
 } as const
 
 const monthIndex = (date: string | undefined) => {
@@ -87,7 +87,12 @@ export function buildAnalysisInput(data: CVData) {
   const t = CONTEXT_LABELS[locale]
   const clean = (text: string) => redact(text, data.personalInfo.name)
   const duration = (months: number) =>
-    [months >= 12 && `${Math.floor(months / 12)} ${t.years}`, months % 12 > 0 && `${months % 12} ${t.months}`].filter(Boolean).join(" ")
+    [
+      months >= 12 && `${Math.floor(months / 12)} ${months < 24 ? t.year : t.years}`,
+      months % 12 > 0 && `${months % 12} ${months % 12 === 1 ? t.month : t.months}`,
+    ]
+      .filter(Boolean)
+      .join(" ")
   const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(", ")
 
   const lines: AnalysisRequest["lines"] = []
@@ -177,7 +182,8 @@ export function verifyAnalysis(output: ModelOutput, request: AnalysisRequest): A
         label,
         optional: item.optional,
         status: proven ? item.status : "missing",
-        cvQuote: proven ? item.cvQuote.trim() : "",
+        // Sin la referencia interna de cada trabajo ("Trabajo e6:"), que solo sirve al modelo.
+        cvQuote: proven ? item.cvQuote.trim().replace(/ e\d+(?=:)/g, "") : "",
         advice: item.advice.trim(),
       },
     ]

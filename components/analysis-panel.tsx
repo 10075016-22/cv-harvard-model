@@ -1,9 +1,9 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import * as Dialog from "@radix-ui/react-dialog"
 import { toast } from "sonner"
-import { ArrowLeft, ArrowRight, Check, CircleCheck, CircleDashed, CircleHelp, ShieldCheck, Sparkles, X } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, CircleCheck, CircleDashed, CircleHelp, RotateCw, ShieldCheck, Sparkles, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { JOB_MAX, JOB_MIN, buildAnalysisInput, type Analysis, type AnalysisErrorCode, type Requirement, type Rewrite } from "@/lib/cv-analysis"
@@ -219,42 +219,55 @@ export function AnalysisPanel({
   const [consent, setConsent] = useState(false)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<Analysis | null>(null)
+  // Cada análisis pedido suma uno; el efecto de abajo lo envía y cancela el anterior si sigue en curso.
+  const [request, setRequest] = useState(0)
+  const [requestedIn, setRequestedIn] = useState(locale)
   // Propuestas aplicadas, cada una con la forma de deshacerla.
   const [applied, setApplied] = useState<Record<string, () => void>>({})
   const [dismissed, setDismissed] = useState<string[]>([])
-  const controller = useRef<AbortController | null>(null)
 
-  useEffect(() => () => controller.current?.abort(), [])
-
-  const input = buildAnalysisInput(data)
+  // El idioma del CV se sincroniza un instante después que el de la interfaz: manda el de la interfaz.
+  const input = buildAnalysisInput({ ...data, locale })
   const length = job.trim().length
   const missing = input.lines.length === 0 ? t.needsCv : length < JOB_MIN ? t.needsJob(JOB_MIN) : !consent ? t.needsConsent : ""
 
-  const analyze = async () => {
-    controller.current = new AbortController()
+  const analyze = () => {
     setLoading(true)
-    try {
-      const response = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locale, job: job.trim(), ...input }),
-        signal: controller.current.signal,
-      })
-      const body = await response.json().catch(() => null)
-      if (!response.ok || !body) {
-        const code = (body?.error ?? "busy") as AnalysisErrorCode
-        toast(t.errors[code] ?? t.errors.busy, { duration: 9000 })
-        return
-      }
-      setResult(body as Analysis)
-      setApplied({})
-      setDismissed([])
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) toast(t.errors.busy, { duration: 9000 })
-    } finally {
-      setLoading(false)
-    }
+    setRequest((count) => count + 1)
   }
+
+  // La IA responde en el idioma de la petición. Si cambias de idioma con un resultado en pantalla,
+  // se repite el análisis con la misma oferta para verlo en el idioma nuevo.
+  if (requestedIn !== locale) {
+    setRequestedIn(locale)
+    if ((result || loading) && !missing) analyze()
+  }
+
+  const payload = useEffectEvent(() => JSON.stringify({ locale, job: job.trim(), ...input }))
+  const receive = useEffectEvent((outcome: { ok: boolean; body: unknown } | "failed") => {
+    setLoading(false)
+    const body = outcome === "failed" ? null : (outcome.body as (Analysis & { error?: AnalysisErrorCode }) | null)
+    if (outcome === "failed" || !outcome.ok || !body) {
+      toast(t.errors[body?.error ?? "busy"] ?? t.errors.busy, { duration: 9000 })
+      return
+    }
+    setResult(body)
+    setApplied({})
+    setDismissed([])
+  })
+
+  useEffect(() => {
+    if (request === 0) return
+    // Si se pide otro análisis o se cierra el editor, este se cancela y no llega a mostrarse.
+    const controller = new AbortController()
+    fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload(), signal: controller.signal })
+      .then(async (response) => ({ ok: response.ok, body: await response.json().catch(() => null) }))
+      .then(
+        (outcome) => !controller.signal.aborted && receive(outcome),
+        () => !controller.signal.aborted && receive("failed")
+      )
+    return () => controller.abort()
+  }, [request])
 
   const apply = (item: Rewrite) => {
     const undo = onApply(item)
@@ -323,7 +336,9 @@ export function AnalysisPanel({
             </Dialog.Close>
           </header>
 
-          {result ? (
+          {loading ? (
+            <Comparing t={t} />
+          ) : result ? (
             <div key="result" className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 py-6">
               <section aria-label={t.compatibility} className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
                 <div className="animate-in fade-in zoom-in-75 duration-500 motion-reduce:animate-none">
@@ -366,12 +381,19 @@ export function AnalysisPanel({
                 </ul>
               </section>
 
-              <Button type="button" variant="outline" onClick={() => setResult(null)}>
-                <ArrowLeft /> {t.again}
-              </Button>
+              {/* Con la misma oferta: el porcentaje se recalcula sobre el CV tal como está ahora. */}
+              <div className="space-y-3 border-t border-slate-200 pt-5 dark:border-slate-800">
+                {Object.keys(applied).length > 0 && <p className="text-sm text-muted-foreground">{t.outdated}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant={Object.keys(applied).length > 0 ? "default" : "outline"} disabled={!!missing} onClick={analyze}>
+                    <RotateCw /> {t.reanalyze}
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setResult(null)}>
+                    <ArrowLeft /> {t.again}
+                  </Button>
+                </div>
+              </div>
             </div>
-          ) : loading ? (
-            <Comparing t={t} />
           ) : (
             <>
               <div className="min-h-0 flex-1 animate-in fade-in duration-300 space-y-5 overflow-y-auto px-5 py-5">
