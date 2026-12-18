@@ -19,10 +19,11 @@ export async function POST(request: Request) {
 
   const body = analysisRequestSchema.safeParse(await request.json().catch(() => null))
   if (!body.success) return fail("invalid")
+  const data = body.data
   if (simulationEnabled()) {
-    const output = await simulate(body.data)
+    const output = await simulate(data)
     if (typeof output === "string") return fail(output)
-    const analysis = verifyAnalysis(output, body.data)
+    const analysis = verifyAnalysis(output, data)
     return analysis.total === 0 ? fail("not_job") : Response.json({ ...analysis, simulated: true })
   }
 
@@ -32,8 +33,8 @@ export async function POST(request: Request) {
   if (!allowRequest(client)) return fail("quota")
 
   try {
-    const output = await askGemini(body.data)
-    const analysis = verifyAnalysis(output, body.data)
+    const output = await askGemini(data)
+    const analysis = verifyAnalysis(output, data)
     if (!output.isJobPosting || analysis.total === 0) return fail("not_job")
     return Response.json(analysis)
   } catch (error) {

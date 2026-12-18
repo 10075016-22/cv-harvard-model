@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useEffectEvent, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import * as Dialog from "@radix-ui/react-dialog"
 import { toast } from "sonner"
-import { ArrowLeft, ArrowRight, Check, CircleCheck, CircleDashed, CircleHelp, RotateCw, ShieldCheck, Sparkles, X } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, CircleCheck, CircleDashed, CircleHelp, Cpu, FlaskConical, Plus, RotateCw, ShieldCheck, Sparkles, X } from "lucide-react"
+import { Tooltip, TooltipProvider } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { JOB_MAX, JOB_MIN, buildAnalysisInput, type Analysis, type AnalysisErrorCode, type Requirement, type Rewrite } from "@/lib/cv-analysis"
+import { JOB_MAX, JOB_MIN, buildAnalysisInput, type Analysis, type AnalysisErrorCode, type AnalysisModel, type CVFix, type Requirement, type Rewrite } from "@/lib/cv-analysis"
 import type { UIText } from "@/lib/i18n"
 import type { CVData, CVLocale } from "@/types/cv"
 import { cn } from "@/lib/utils"
@@ -39,15 +40,19 @@ const RING = 2 * Math.PI * 52
 /** Anillo que se llena mientras la cifra sube hasta el resultado. */
 function ScoreRing({ percent }: { percent: number }) {
   const [shown, setShown] = useState(0)
+  // Al cambiar la cifra (por ejemplo, al añadir algo con un clic) sube desde donde estaba, no desde cero.
+  const current = useRef(0)
 
   useEffect(() => {
     const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1300
+    const from = current.current
     let frame = 0
     let start: number | null = null
     const tick = (now: number) => {
       start ??= now
       const progress = duration ? Math.min((now - start) / duration, 1) : 1
-      setShown(percent * (1 - Math.pow(1 - progress, 3)))
+      current.current = from + (percent - from) * (1 - Math.pow(1 - progress, 3))
+      setShown(current.current)
       if (progress < 1) frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
@@ -101,25 +106,34 @@ function RequirementList({
   status,
   items,
   delay,
+  fixed,
+  onFix,
+  undoLabel,
   t,
 }: {
   status: Requirement["status"]
   items: Requirement[]
   /** Cuándo empieza a aparecer el grupo, en milisegundos. */
   delay: number
+  /** Requisitos ya añadidos con un clic, cada uno con la forma de deshacerlo. */
+  fixed: Record<string, (() => void) | undefined>
+  onFix: (key: string, fix?: CVFix) => void
+  undoLabel: string
   t: UIText["analysis"]
 }) {
   if (items.length === 0) return null
-  const { icon: Icon, color } = STATUS_STYLE[status]
   return (
     <section>
       <h3 {...enter(delay)} className={cn(enter(delay).className, "text-sm font-semibold text-slate-900 dark:text-slate-100")}>
         {t.groups[status]} <span className="font-normal text-muted-foreground">({items.length})</span>
       </h3>
       <ul className="mt-2 space-y-3">
-        {items.map((item, index) => (
+        {items.map((item, index) => {
+          const undo = fixed[item.label]
+          const { icon: Icon, color } = STATUS_STYLE[undo ? "met" : status]
+          return (
           <li key={item.label} {...enter(delay + (index + 1) * STEP)} className={cn(enter(0).className, "flex gap-2.5 text-sm")}>
-            <Icon className={cn("mt-0.5 size-4 shrink-0", color)} />
+            <Icon className={cn("mt-0.5 size-4 shrink-0 transition-colors", color)} />
             <div className="min-w-0 break-words">
               <p className="text-slate-900 dark:text-slate-100">
                 {item.label}
@@ -130,16 +144,51 @@ function RequirementList({
                   {t.inYourCv}: “{item.cvQuote}”
                 </p>
               )}
-              {item.status !== "met" && item.advice && (
+              {item.status !== "met" && item.advice && !undo && (
                 <p className="mt-1 text-slate-700 dark:text-slate-300">
                   <span className="font-medium text-blue-700 dark:text-blue-300">{t.advice}:</span> {item.advice}
                 </p>
               )}
+              {item.fix && <FixControl fix={item.fix} undo={undo} onFix={() => onFix(item.label, item.fix)} undoLabel={undoLabel} t={t} />}
             </div>
           </li>
-        ))}
+          )
+        })}
       </ul>
     </section>
+  )
+}
+
+function fixLabel(fix: CVFix, t: UIText["analysis"]) {
+  switch (fix.kind) {
+    case "skill":
+      return t.fixSkill(fix.items.join(", "), fix.group)
+    case "language":
+      return t.fixLanguage(fix.language, fix.level)
+  }
+}
+
+/** Botón de un clic, o "Aplicado" con Deshacer cuando ya se aplicó. */
+function FixControl({ fix, undo, onFix, undoLabel, t }: { fix: CVFix; undo?: () => void; onFix: () => void; undoLabel: string; t: UIText["analysis"] }) {
+  if (undo) {
+    return (
+      <div className="mt-2 flex items-center gap-2 text-sm">
+        <p className="flex items-center gap-1.5 pr-1 font-medium text-emerald-700 dark:text-emerald-400">
+          <Check className="size-4" /> {t.added}
+        </p>
+        <Button type="button" size="sm" variant="ghost" onClick={undo}>
+          {undoLabel}
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <div className="mt-2">
+      <Button type="button" size="sm" variant="outline" onClick={onFix} className="h-auto min-h-9 whitespace-normal py-1.5 text-left">
+        <Plus /> {fixLabel(fix, t)}
+      </Button>
+      <p className="mt-1 text-xs text-muted-foreground">{t.onlyIfTrue}</p>
+    </div>
   )
 }
 
@@ -202,16 +251,21 @@ function RewriteCard({
 
 /** Compara el CV con una vacante. Nada sale del navegador hasta que la persona acepta y pulsa Analizar. */
 export function AnalysisPanel({
+  model,
   data,
   locale,
   t: text,
   onApply,
+  onFix,
 }: {
+  model: AnalysisModel
   data: CVData
   locale: CVLocale
   t: UIText
   /** Sustituye la línea en el CV. Devuelve cómo deshacerlo, o null si la línea ya cambió. */
   onApply: (rewrite: Rewrite) => (() => void) | null
+  /** Aplica un cambio que la persona confirma. Devuelve cómo deshacerlo, o null si no hay nada que cambiar. */
+  onFix: (fix: CVFix) => (() => void) | null
 }) {
   const t = text.analysis
   const [open, setOpen] = useState(false)
@@ -225,6 +279,7 @@ export function AnalysisPanel({
   // Propuestas aplicadas, cada una con la forma de deshacerla.
   const [applied, setApplied] = useState<Record<string, () => void>>({})
   const [dismissed, setDismissed] = useState<string[]>([])
+  const [fixed, setFixed] = useState<Record<string, () => void>>({})
 
   // El idioma del CV se sincroniza un instante después que el de la interfaz: manda el de la interfaz.
   const input = buildAnalysisInput({ ...data, locale })
@@ -254,6 +309,7 @@ export function AnalysisPanel({
     setResult(body)
     setApplied({})
     setDismissed([])
+    setFixed({})
   })
 
   useEffect(() => {
@@ -270,6 +326,8 @@ export function AnalysisPanel({
   }, [request])
 
   const apply = (item: Rewrite) => {
+    // Lo simulado no se aplica nunca a un CV.
+    if (result?.simulated) return
     const undo = onApply(item)
     if (!undo) {
       toast(t.lineChanged)
@@ -283,7 +341,29 @@ export function AnalysisPanel({
     toast(t.appliedToast, { action: { label: text.undo, onClick: revert } })
   }
 
+  const fix = (key: string, change?: CVFix) => {
+    if (!change || result?.simulated) return
+    const undo = onFix(change)
+    if (!undo) {
+      toast(t.alreadyThere)
+      return
+    }
+    const revert = () => {
+      undo()
+      setFixed((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== key)))
+    }
+    setFixed((current) => ({ ...current, [key]: revert }))
+    toast(t.addedToast, { action: { label: text.undo, onClick: revert } })
+  }
+
+  // Lo añadido con un clic cuenta como cubierto: la cifra se recalcula al momento, sin volver a preguntar a la IA.
+  const requirements = result?.requirements.map((item) => (fixed[item.label] ? { ...item, status: "met" as const } : item)) ?? []
+  const met = requirements.filter((item) => item.status === "met").length
+  const partial = requirements.filter((item) => item.status === "partial").length
+  const percent = requirements.length ? Math.round(((met + partial / 2) / requirements.length) * 100) : 0
+
   const rewrites = result?.rewrites.filter((item) => !dismissed.includes(item.lineId)) ?? []
+  const changed = Object.keys(applied).length > 0
 
   // Los grupos entran en orden, uno detrás de otro, después de la cifra.
   const groups = (["met", "partial", "missing"] as const).map((status) => ({
@@ -326,7 +406,26 @@ export function AnalysisPanel({
               <Dialog.Title className="flex flex-wrap items-center gap-2 text-lg font-semibold text-slate-900 dark:text-slate-100">
                 {t.title} <TrialBadge t={t} />
               </Dialog.Title>
-              <Dialog.Description className="mt-1 text-sm text-muted-foreground">{t.trialNote}</Dialog.Description>
+              <Dialog.Description className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <Cpu aria-hidden className="size-3.5" />
+                  <span className="sr-only">{t.model}:</span>
+                  <span className="font-mono text-xs">{model.name}</span>
+                </span>
+                {model.simulated && (
+                  <TooltipProvider delayDuration={200}>
+                    <Tooltip label={t.simulatedHint}>
+                      <span
+                        tabIndex={0}
+                        aria-label={`${t.simulatedModel}. ${t.simulatedHint}`}
+                        className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:bg-violet-500/15 dark:text-violet-300"
+                      >
+                        <FlaskConical aria-hidden className="size-3" /> {t.simulatedModel}
+                      </span>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
+              </Dialog.Description>
             </div>
             <Dialog.Close
               aria-label={t.close}
@@ -342,24 +441,18 @@ export function AnalysisPanel({
             <div key="result" className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 py-6">
               <section aria-label={t.compatibility} className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
                 <div className="animate-in fade-in zoom-in-75 duration-500 motion-reduce:animate-none">
-                  <ScoreRing percent={result.percent} />
+                  <ScoreRing percent={percent} />
                 </div>
                 <div {...enter(250)}>
-                  {result.simulated && (
-                    <span className="mb-2 inline-block rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200">
-                      {t.simulated}
-                    </span>
-                  )}
+                  {result.simulated && <SimulatedBadge t={t} />}
                   <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t.compatibility}</p>
-                  <p className="mt-1 text-lg font-semibold leading-snug text-slate-900 dark:text-slate-100">{t.summary(result.met, result.partial, result.total)}</p>
+                  <p className="mt-1 text-lg font-semibold leading-snug text-slate-900 dark:text-slate-100">{t.summary(met, partial, requirements.length)}</p>
                   <p className="mt-2 text-sm text-muted-foreground">{t.howCalculated}</p>
                 </div>
               </section>
-
               {groups.map((group) => (
-                <RequirementList key={group.status} {...group} t={t} />
+                <RequirementList key={group.status} {...group} fixed={fixed} onFix={fix} undoLabel={text.undo} t={t} />
               ))}
-
               <section>
                 <div {...enter(rewritesDelay)}>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t.rewrites}</h3>
@@ -383,9 +476,9 @@ export function AnalysisPanel({
 
               {/* Con la misma oferta: el porcentaje se recalcula sobre el CV tal como está ahora. */}
               <div className="space-y-3 border-t border-slate-200 pt-5 dark:border-slate-800">
-                {Object.keys(applied).length > 0 && <p className="text-sm text-muted-foreground">{t.outdated}</p>}
+                {changed && <p className="text-sm text-muted-foreground">{t.outdated}</p>}
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant={Object.keys(applied).length > 0 ? "default" : "outline"} disabled={!!missing} onClick={analyze}>
+                  <Button type="button" variant={changed ? "default" : "outline"} disabled={!!missing} onClick={analyze}>
                     <RotateCw /> {t.reanalyze}
                   </Button>
                   <Button type="button" variant="outline" onClick={() => setResult(null)}>
@@ -440,24 +533,14 @@ export function AnalysisPanel({
                     </a>
                   </p>
                   <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm font-medium text-slate-900 dark:text-slate-100">
-                    <input
-                      type="checkbox"
-                      checked={consent}
-                        onChange={(event) => setConsent(event.target.checked)}
-                      className="mt-0.5 size-4 shrink-0 accent-blue-600"
-                    />
+                    <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-blue-600" />
                     {t.consent}
                   </label>
                 </section>
               </div>
 
               <footer className="border-t border-slate-200 px-5 py-4 dark:border-slate-800">
-                <Button
-                  type="button"
-                  disabled={!!missing}
-                  onClick={analyze}
-                  className="w-full bg-blue-600 text-white hover:bg-blue-700"
-                >
+                <Button type="button" disabled={!!missing} onClick={analyze} className="w-full bg-blue-600 text-white hover:bg-blue-700">
                   <Sparkles /> {t.analyze}
                 </Button>
                 <p aria-live="polite" className="mt-2 min-h-5 text-center text-sm text-muted-foreground">
@@ -470,4 +553,8 @@ export function AnalysisPanel({
       </Dialog.Portal>
     </Dialog.Root>
   )
+}
+
+function SimulatedBadge({ t }: { t: UIText["analysis"] }) {
+  return <span className="mb-2 inline-block rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200">{t.simulated}</span>
 }

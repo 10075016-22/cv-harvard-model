@@ -18,8 +18,10 @@ const words = (text: string) =>
 
 const COMMON = new Set(words("experiencia experience años years menos least manejo conocimientos knowledge nivel level requisitos con para the and with"))
 
+const wait = () => new Promise((resolve) => setTimeout(resolve, 2200))
+
 export async function simulate(request: AnalysisRequest): Promise<ModelOutput | AnalysisErrorCode> {
-  await new Promise((resolve) => setTimeout(resolve, 2200))
+  await wait()
   const forced = request.job.match(/simular:\s*(\w+)/i)?.[1].toLowerCase()
   if (forced && FORCED[forced]) return FORCED[forced]
 
@@ -48,14 +50,11 @@ export async function simulate(request: AnalysisRequest): Promise<ModelOutput | 
       advice: en
         ? "Simulated text. If you have this, add it to Skills and mention where you used it in Experience."
         : "Texto simulado. Si lo tienes, añádelo en Habilidades y menciona en Experiencia dónde lo usaste.",
+      // Nada simulado puede acabar en un CV real: sin botones de añadir.
+      fix: { kind: "none" as const, group: "", items: [] },
     }
   })
 
-  const rewrites = request.lines.slice(0, 2).map((line) => ({
-    lineId: line.id,
-    // Sin acumular marcas si la línea ya viene de aplicar otra propuesta simulada.
-    suggestion: `${line.text.replace(/\s*\((simulated|simulado)\)/g, "").replace(/\.$/, "")} (${en ? "simulated" : "simulado"}).`,
-    reason: en ? "Simulated reason." : "Motivo simulado.",
-  }))
-  return { isJobPosting: true, requirements, rewrites }
+  // Nunca propone textos: aplicarlos metería contenido inventado en un CV que se puede enviar de verdad.
+  return { isJobPosting: true, requirements, rewrites: [] }
 }

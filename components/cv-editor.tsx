@@ -19,7 +19,7 @@ import { CVPreviewPane } from "@/components/cv-preview"
 import { Vit } from "@/components/vit"
 import { createEmptyCV, cvSchemas, normalizeCV, type CVData, type CVLocale } from "@/types/cv"
 import { fileBaseName, isBlankCV, printableEntries, resolveLocale, safeFileName, splitBullets } from "@/lib/cv-format"
-import type { Rewrite } from "@/lib/cv-analysis"
+import type { AnalysisModel, CVFix, Rewrite } from "@/lib/cv-analysis"
 import { getFile } from "@/lib/cv-library"
 import { downloadBlob, loadActiveId, loadDraft } from "@/lib/cv-storage"
 import { appendPdfs } from "@/lib/pdf-attachments"
@@ -81,12 +81,13 @@ function showDownload(text: string, done: boolean) {
 export function CVEditor({
   localCVs = [],
   initialLocale = "es",
-  analysis = false,
+  analysis = null,
 }: {
   localCVs?: LocalCV[]
   initialLocale?: CVLocale
   /** Muestra la comparación con una vacante (necesita la API de Gemini configurada). */
-  analysis?: boolean
+  /** Modelo de IA que hace el análisis y si se simula; null si está apagado. */
+  analysis?: AnalysisModel | null
 }) {
   // El borrador vive en localStorage, que no existe en el servidor: se lee tras montar.
   const [initial, setInitial] = useState<{ data: CVData; library: Library } | null>(null)
@@ -142,7 +143,7 @@ function Editor({
   library: Library
   localCVs: LocalCV[]
   initialLocale: CVLocale
-  analysis: boolean
+  analysis: AnalysisModel | null
 }) {
   // Un solo idioma para todo (interfaz y hoja): el que la persona eligió en el encabezado,
   // aquí o en la página de inicio. Solo cambia cuando ella lo cambia.
@@ -288,6 +289,36 @@ function Editor({
       return true
     }
     return replace(original, suggestion) ? () => void replace(suggestion, original) : null
+  }
+
+  /** Añade a Habilidades o Idiomas lo que la persona confirma tener. Devuelve cómo deshacerlo, o null si ya estaba. */
+  const applyFix = (fix: CVFix) => {
+    const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+    if (fix.kind === "skill") {
+      const previous = form.getValues("skills")
+      const owned = previous.flatMap((group) => group.items)
+      const items = fix.items.filter((item) => !owned.some((have) => same(have, item)))
+      if (items.length === 0) return null
+      const index = previous.findIndex((group) => same(group.category, fix.group))
+      const blank = previous.findIndex((group) => !group.category.trim() && group.items.length === 0)
+      const next =
+        index >= 0
+          ? previous.map((group, i) => (i === index ? { ...group, items: [...group.items, ...items] } : group))
+          : blank >= 0
+            ? previous.map((group, i) => (i === blank ? { category: fix.group, items } : group))
+            : [...previous, { category: fix.group, items }]
+      form.setValue("skills", next, { shouldDirty: true })
+      return () => form.setValue("skills", previous, { shouldDirty: true })
+    }
+    const previous = form.getValues("languages")
+    const index = previous.findIndex((item) => same(item.language, fix.language))
+    if (index >= 0 && same(previous[index].level, fix.level)) return null
+    const blank = previous.findIndex((item) => !item.language.trim() && !item.level.trim())
+    const entry = { language: index >= 0 ? previous[index].language : fix.language, level: fix.level }
+    const at = index >= 0 ? index : blank
+    const next = at >= 0 ? previous.map((item, i) => (i === at ? entry : item)) : [...previous, entry]
+    form.setValue("languages", next, { shouldDirty: true })
+    return () => form.setValue("languages", previous, { shouldDirty: true })
   }
 
   const handleClear = () => {
@@ -597,7 +628,7 @@ function Editor({
             </div>
           </nav>
 
-          {analysis && <AnalysisPanel key={library.activeId} data={data} locale={locale} t={t} onApply={applyRewrite} />}
+          {analysis && <AnalysisPanel key={library.activeId} model={analysis} data={data} locale={locale} t={t} onApply={applyRewrite} onFix={applyFix} />}
 
           <Form {...form}>
             <form noValidate onSubmit={(event) => event.preventDefault()}>

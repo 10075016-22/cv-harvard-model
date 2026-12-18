@@ -17,6 +17,8 @@ export const analysisRequestSchema = z.object({
 })
 export type AnalysisRequest = z.infer<typeof analysisRequestSchema>
 
+const fixSchema = z.object({ kind: z.enum(["skill", "language", "none"]), group: z.string(), items: z.array(z.string()) })
+
 /** Lo que devuelve el modelo, antes de comprobarlo. */
 export const modelOutputSchema = z.object({
   isJobPosting: z.boolean(),
@@ -28,13 +30,20 @@ export const modelOutputSchema = z.object({
       status: z.enum(["met", "partial", "missing"]),
       cvQuote: z.string(),
       advice: z.string(),
+      // Opcional para no rechazar una respuesta entera si el modelo lo omite.
+      fix: fixSchema.optional(),
     })
   ),
   rewrites: z.array(z.object({ lineId: z.string(), suggestion: z.string(), reason: z.string() })),
 })
 export type ModelOutput = z.infer<typeof modelOutputSchema>
 
-export type Requirement = { label: string; optional: boolean; status: "met" | "partial" | "missing"; cvQuote: string; advice: string }
+
+/** Cambio de un clic para un requisito que falta. Solo añade a listas (Habilidades, Idiomas): lo que la persona confirma que tiene. */
+export type CVFix = { kind: "skill"; group: string; items: string[] } | { kind: "language"; language: string; level: string }
+export type Requirement = { label: string; optional: boolean; status: "met" | "partial" | "missing"; cvQuote: string; advice: string; fix?: CVFix }
+/** Modelo que responde, para mostrarlo en el panel. simulated: en desarrollo, sin llamar a la IA. */
+export type AnalysisModel = { name: string; simulated: boolean }
 export type Rewrite = { lineId: string; original: string; suggestion: string; reason: string }
 export type Analysis = { requirements: Requirement[]; rewrites: Rewrite[]; met: number; partial: number; total: number; percent: number; /** Solo en desarrollo: no viene de la IA. */ simulated?: boolean }
 
@@ -162,11 +171,61 @@ export function addsFacts(original: string, suggestion: string, job: string) {
   return added.length > MAX_NEW_WORDS || added.some((stem) => wanted.has(stem))
 }
 
+const short = (text: string, max: number) => {
+  const value = text.replace(/\s+/g, " ").trim()
+  return value.length > 0 && value.length <= max ? value : ""
+}
+
+/** Lo que el CV ya dice de sí mismo, sacado del contexto enviado: para no proponer lo que ya está. */
+function cvFacts(request: AnalysisRequest) {
+  const labels = CONTEXT_LABELS[request.locale]
+  const lines = request.context.split("\n")
+  const skillLines = lines.filter((line) => line.startsWith(`${labels.skills}: `)).map((line) => line.slice(labels.skills.length + 2))
+  return {
+    listed: normalize(skillLines.join("\n")),
+  }
+}
+
+/** Convierte la acción que propone el modelo en una que se puede aplicar, o la descarta. */
+function toFix(fix: z.infer<typeof fixSchema> | undefined, facts: ReturnType<typeof cvFacts>): CVFix | undefined {
+  if (!fix) return undefined
+  const group = short(fix.group, 40)
+  switch (fix.kind) {
+    case "language": {
+      const level = short(fix.items[0] ?? "", 30)
+      return group && level ? { kind: "language", language: group, level } : undefined
+    }
+    case "skill": {
+      const items = [...new Set(fix.items.map((item) => short(item, 40)).filter((item) => item && !facts.listed.includes(normalize(item))))].slice(0, 6)
+      return group && items.length > 0 ? { kind: "skill", group, items } : undefined
+    }
+    default:
+      return undefined
+  }
+}
+
+/** Mejoras de redacción: solo las que cambian la forma, nunca los hechos. */
+function verifyRewrites(output: { lineId: string; suggestion: string; reason: string }[], request: AnalysisRequest, forbidden: string): Rewrite[] {
+  const originals = new Map(request.lines.map((line) => [line.id, line.text]))
+  const used = new Set<string>()
+  return output.flatMap((item): Rewrite[] => {
+    const original = originals.get(item.lineId)
+    const suggestion = item.suggestion.replace(/\s*\n\s*/g, " ").trim().replace(/^[•\-*·]\s*/, "")
+    if (!original || !suggestion || used.has(item.lineId) || original.includes("[…]")) return []
+    // Una marca de simulación jamás puede entrar en el CV.
+    if (/simulad|simulated/i.test(suggestion)) return []
+    if (normalize(original) === normalize(suggestion) || addsFacts(original, suggestion, forbidden)) return []
+    used.add(item.lineId)
+    return [{ lineId: item.lineId, original, suggestion, reason: item.reason.trim() }]
+  })
+}
+
 /** Comprueba la respuesta del modelo contra los textos reales y calcula la compatibilidad. */
 export function verifyAnalysis(output: ModelOutput, request: AnalysisRequest): Analysis {
   const job = normalize(request.job)
   const cv = normalize([request.context, ...request.lines.map((line) => line.text)].join("\n"))
   const seen = new Set<string>()
+  const facts = cvFacts(request)
 
   const requirements = output.requirements.flatMap((item): Requirement[] => {
     const quote = normalize(item.jobQuote)
@@ -185,20 +244,12 @@ export function verifyAnalysis(output: ModelOutput, request: AnalysisRequest): A
         // Sin la referencia interna de cada trabajo ("Trabajo e6:"), que solo sirve al modelo.
         cvQuote: proven ? item.cvQuote.trim().replace(/ e\d+(?=:)/g, "") : "",
         advice: item.advice.trim(),
+        fix: proven && item.status === "met" ? undefined : toFix(item.fix, facts),
       },
     ]
   })
 
-  const originals = new Map(request.lines.map((line) => [line.id, line.text]))
-  const used = new Set<string>()
-  const rewrites = output.rewrites.flatMap((item): Rewrite[] => {
-    const original = originals.get(item.lineId)
-    const suggestion = item.suggestion.replace(/\s*\n\s*/g, " ").trim().replace(/^[•\-*·]\s*/, "")
-    if (!original || !suggestion || used.has(item.lineId) || original.includes("[…]")) return []
-    if (normalize(original) === normalize(suggestion) || addsFacts(original, suggestion, request.job)) return []
-    used.add(item.lineId)
-    return [{ lineId: item.lineId, original, suggestion, reason: item.reason.trim() }]
-  })
+  const rewrites = verifyRewrites(output.rewrites, request, request.job)
 
   const met = requirements.filter((item) => item.status === "met").length
   const partial = requirements.filter((item) => item.status === "partial").length

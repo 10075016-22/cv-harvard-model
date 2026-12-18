@@ -8,6 +8,10 @@ export type CVLocale = (typeof LOCALES)[number]
 /** Laboral o personal. */
 export const REFERENCE_KINDS = ["work", "personal"] as const
 
+/** Las fechas son "AAAA-MM": compararlas como texto basta. Trabajos en paralelo sí valen; fechas al revés, no. */
+const inOrder = (item: { startDate?: string; endDate?: string; isCurrent?: boolean }) =>
+  item.isCurrent || !item.startDate || !item.endDate || item.endDate >= item.startDate
+
 // Única fuente de verdad del esquema: la usan el formulario, la vista previa y el PDF.
 const createCvSchema = (m: UIText["errors"]) => z.object({
   locale: z.enum(LOCALES).optional(),
@@ -33,7 +37,7 @@ const createCvSchema = (m: UIText["errors"]) => z.object({
     endDate: z.string().min(1, m.endDate),
     location: z.string().optional(),
     description: z.string().optional(),
-  })).min(1, m.educationMin),
+  }).refine(inOrder, { message: m.endBeforeStart, path: ["endDate"] })).min(1, m.educationMin),
   experience: z.array(z.object({
     company: z.string().min(1, m.company),
     position: z.string().min(1, m.position),
@@ -45,7 +49,7 @@ const createCvSchema = (m: UIText["errors"]) => z.object({
   }).refine((data) => data.isCurrent || !!data.endDate, {
     message: m.endDateUnlessCurrent,
     path: ["endDate"],
-  })).min(1, m.experienceMin),
+  }).refine(inOrder, { message: m.endBeforeStart, path: ["endDate"] })).min(1, m.experienceMin),
   skills: z.array(z.object({
     category: z.string().min(1, m.category),
     items: z.array(z.string().min(1, m.skill)).min(1, m.skillsMin),
@@ -61,7 +65,7 @@ const createCvSchema = (m: UIText["errors"]) => z.object({
     endDate: z.string().optional(),
     isCurrent: z.boolean().default(false),
     type: z.string().min(1, m.type),
-  })),
+  }).refine(inOrder, { message: m.endBeforeStart, path: ["endDate"] })),
   // Opcional y al final de la hoja; las plantillas de formato Harvard no la muestran.
   references: z.array(z.object({
     name: z.string().min(1, m.name),
@@ -146,6 +150,8 @@ export function createEmptyCV(): CVData {
 }
 
 const str = (value: unknown) => (typeof value === "string" ? value : "")
+/** Quita las marcas que dejaba el antiguo simulador del análisis: un CV que se envía jamás debe decir "simulado". */
+const unsimulated = (value: unknown) => str(value).replace(/ ?\((?:simulado|simulated)\)/gi, "")
 
 const records = (value: unknown) =>
   Array.isArray(value)
@@ -178,7 +184,7 @@ export function normalizeCV(raw: unknown): CVData | null {
     startDate: str(item.startDate),
     endDate: str(item.endDate),
     isCurrent: item.isCurrent === true,
-    description: str(item.description),
+    description: unsimulated(item.description),
     location: str(item.location),
   }))
 
@@ -196,7 +202,7 @@ export function normalizeCV(raw: unknown): CVData | null {
       website: str(info.website),
       photo: str(info.photo).startsWith("data:image/") ? str(info.photo) : "",
     },
-    profile: str(data.profile),
+    profile: unsimulated(data.profile),
     education: education.length ? education : [{ ...emptyEducation }],
     experience: experience.length ? experience : [{ ...emptyExperience }],
     skills: records(data.skills).map((item) => ({

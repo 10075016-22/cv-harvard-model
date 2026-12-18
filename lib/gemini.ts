@@ -1,9 +1,8 @@
 import { ApiError, GoogleGenAI } from "@google/genai"
+import { analysisModels } from "@/lib/ai-switch"
 import { modelOutputSchema, type AnalysisErrorCode, type AnalysisRequest, type ModelOutput } from "@/lib/cv-analysis"
 
 // Solo se usa desde el servidor: aquí se lee la key.
-// Si el primer modelo está saturado o no contesta a tiempo, se prueba el siguiente.
-const MODELS = [...new Set([process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])]
 const TIMEOUT = 25_000 // por intento: los dos caben en el minuto que dura la petición
 
 export class AnalysisError extends Error {
@@ -28,8 +27,18 @@ const responseSchema = {
           status: { type: "string", enum: ["met", "partial", "missing"] },
           cvQuote: { type: "string", description: "Exact fragment copied from CV that proves it; empty if missing" },
           advice: { type: "string", description: "If partial or missing: one recommendation on what to change in the CV. Otherwise empty. Never a question" },
+          fix: {
+            type: "object",
+            description: "One-click change the person can apply if it is true for them",
+            properties: {
+              kind: { type: "string", enum: ["skill", "language", "none"] },
+              group: { type: "string", description: "skill: Skills category; language: language name; none: empty" },
+              items: { type: "array", maxItems: 6, items: { type: "string" }, description: "skill: skill names; language: [level]; none: empty" },
+            },
+            required: ["kind", "group", "items"],
+          },
         },
-        required: ["label", "jobQuote", "optional", "status", "cvQuote", "advice"],
+        required: ["label", "jobQuote", "optional", "status", "cvQuote", "advice", "fix"],
       },
     },
     rewrites: {
@@ -60,43 +69,33 @@ Requirements:
 - jobQuote and cvQuote must be copied character by character, in their original language.
 - advice: one or two short sentences telling the person exactly what to add or change and in which CV section (Summary, Experience, Education, Skills, Certifications, Languages). Never a question. You do not know whether they have it, so make it conditional: "If you have worked with X, add it to Skills and name the project where you used it in Experience". Never tell them to state something untrue, and never suggest inventing figures.
 
+Fix (one click, applied only if the person confirms it is true):
+- For a partial or missing requirement that is a skill, tool, technology or soft skill: kind "skill", items = the short names exactly as JOB writes them (max 6, only the ones the CV does not list), group = the existing Skills category in CV where they fit, or a short new category name.
+- For a language level: kind "language", group = the language name as the CV writes it (or in the output language if absent), items = [the level JOB asks for].
+- Otherwise, and always when met: kind "none", group "", items []. Years of experience, degrees and anything that needs more than a list entry are "none".
+
 Rewrites:
 - Only better wording of the same facts: put the important part first, remove filler, replace a weak or passive opening with a direct verb. Keep the line's original language, tense and length.
 - Use the line's own words. Never add words, tasks, skills or results taken from JOB or from other lines. Adding "and maintained" or "user research" when the line does not say it is forbidden.
 - Return an empty list if the lines are already clear. Most good CVs need zero to two rewrites.
 
 Never judge the person, never predict hiring outcomes, never mention ATS scores.
-Write label, advice and reason in ${language}.`
+Write label, advice, reason and new skill category names in ${language}.`
 
-export async function askGemini(request: AnalysisRequest): Promise<ModelOutput> {
+/** Pide al primer modelo disponible una respuesta JSON con el esquema dado. */
+async function generate<T>(contents: string, systemInstruction: string, schema: object, parse: (value: unknown) => T): Promise<T> {
   const apiKey = process.env.GEMINI_API_KEY?.trim()
   if (!apiKey) throw new AnalysisError("unavailable")
-
-  const contents = [
-    "<JOB>",
-    request.job,
-    "</JOB>",
-    "<CV>",
-    request.context,
-    ...request.lines.map((line) => `[${line.id}] ${line.text}`),
-    "</CV>",
-  ].join("\n")
-
   const ai = new GoogleGenAI({ apiKey })
   let failure: AnalysisErrorCode = "busy"
-  for (const model of MODELS) {
+  for (const model of analysisModels()) {
     try {
       const response = await ai.models.generateContent({
         model,
         contents,
-        config: {
-          systemInstruction: instructions(request.locale === "en" ? "English" : "Spanish"),
-          responseMimeType: "application/json",
-          responseJsonSchema: responseSchema,
-          abortSignal: AbortSignal.timeout(TIMEOUT),
-        },
+        config: { systemInstruction, responseMimeType: "application/json", responseJsonSchema: schema, abortSignal: AbortSignal.timeout(TIMEOUT) },
       })
-      return modelOutputSchema.parse(JSON.parse(response.text ?? ""))
+      return parse(JSON.parse(response.text ?? ""))
     } catch (error) {
       const status = error instanceof ApiError ? error.status : 0
       // Se registra el motivo, nunca el contenido del CV ni de la oferta.
@@ -110,4 +109,12 @@ export async function askGemini(request: AnalysisRequest): Promise<ModelOutput> 
     }
   }
   throw new AnalysisError(failure)
+}
+
+const cvBlock = (request: AnalysisRequest) => ["<CV>", request.context, ...request.lines.map((line) => `[${line.id}] ${line.text}`), "</CV>"]
+const languageName = (request: AnalysisRequest) => (request.locale === "en" ? "English" : "Spanish")
+
+export function askGemini(request: AnalysisRequest): Promise<ModelOutput> {
+  const contents = ["<JOB>", request.job, "</JOB>", ...cvBlock(request)].join("\n")
+  return generate(contents, instructions(languageName(request)), responseSchema, (value) => modelOutputSchema.parse(value))
 }
