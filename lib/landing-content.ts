@@ -59,6 +59,7 @@ const es = {
   demoText: "Escribe tu nombre y tu cargo, cambia de plantilla y de color, y mira cómo queda la hoja.",
   demoNoColor: "Esta plantilla va siempre en su color. Prueba Moderna, Onda, Franja o Creativa para cambiarlo.",
   demoCta: "Seguir en el editor",
+  demoLive: "En vivo",
 
   guideTitle: "Elige por estilo",
   guideText: "Las plantillas agrupadas por lo que cambia de una a otra.",
@@ -178,6 +179,7 @@ const en: LandingText = {
   demoText: "Type your name and role, switch template and color, and watch the sheet change.",
   demoNoColor: "This template always uses its own color. Try Modern, Wave, Banner or Creative to change it.",
   demoCta: "Continue in the editor",
+  demoLive: "Live",
 
   guideTitle: "Choose by style",
   guideText: "The templates grouped by what changes from one to the next.",

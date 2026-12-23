@@ -146,13 +146,7 @@ export function Landing({ initialLocale, aiAnalysis }: { initialLocale: CVLocale
           <Stats t={t} />
         </section>
 
-        {/* Demo interactiva */}
-        <section id="demo" className="scroll-mt-8 border-t border-slate-200 py-20 dark:border-slate-800">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <LiveDemo sample={sampleCV[locale]} locale={locale} t={t} />
-          </div>
-        </section>
-
+        {/* Orden: nunca dos secciones con hojas de CV seguidas (portada, plantillas, estilos, texto del PDF y demo): entre ellas va una de texto. */}
         {/* Características */}
         <section id="features" className="scroll-mt-8 border-t border-slate-200 bg-slate-50 py-20 dark:border-slate-800 dark:bg-slate-900/50">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -192,29 +186,8 @@ export function Landing({ initialLocale, aiAnalysis }: { initialLocale: CVLocale
           </div>
         </section>
 
-        {/* Plantillas por estilo */}
-        <section id="guide" className="scroll-mt-8 border-t border-slate-200 bg-slate-50 py-20 dark:border-slate-800 dark:bg-slate-900/50">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <ProfileGuide sample={sampleCV[locale]} locale={locale} t={t} />
-          </div>
-        </section>
-
-        {/* Texto del PDF */}
-        <section id="ats" className="scroll-mt-8 border-t border-slate-200 py-20 dark:border-slate-800">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <AtsView sample={sampleCV[locale]} t={t} />
-          </div>
-        </section>
-
-        {/* Consejos */}
-        <section id="tips" className="scroll-mt-8 border-t border-slate-200 bg-slate-50 py-20 dark:border-slate-800 dark:bg-slate-900/50">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <Tips t={t} />
-          </div>
-        </section>
-
         {/* Cómo funciona */}
-        <section id="how" className="scroll-mt-8 border-t border-slate-200 py-20 dark:border-slate-800">
+        <section id="how" className="scroll-mt-8 border-t border-slate-200 bg-slate-50 py-20 dark:border-slate-800 dark:bg-slate-900/50">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <Reveal>
               <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t.howTitle}</h2>
@@ -231,10 +204,38 @@ export function Landing({ initialLocale, aiAnalysis }: { initialLocale: CVLocale
           </div>
         </section>
 
+        {/* Plantillas por estilo */}
+        <section id="guide" className="scroll-mt-8 border-t border-slate-200 py-20 dark:border-slate-800">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <ProfileGuide sample={sampleCV[locale]} locale={locale} t={t} />
+          </div>
+        </section>
+
+        {/* Consejos */}
+        <section id="tips" className="scroll-mt-8 border-t border-slate-200 bg-slate-50 py-20 dark:border-slate-800 dark:bg-slate-900/50">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <Tips t={t} />
+          </div>
+        </section>
+
+        {/* Texto del PDF */}
+        <section id="ats" className="scroll-mt-8 border-t border-slate-200 py-20 dark:border-slate-800">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <AtsView sample={sampleCV[locale]} t={t} />
+          </div>
+        </section>
+
         {/* Preguntas frecuentes */}
-        <section id="faq" className="scroll-mt-8 border-t border-slate-200 py-20 dark:border-slate-800">
+        <section id="faq" className="scroll-mt-8 border-t border-slate-200 bg-slate-50 py-20 dark:border-slate-800 dark:bg-slate-900/50">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <Faq t={t} />
+          </div>
+        </section>
+
+        {/* Demo interactiva */}
+        <section id="demo" className="scroll-mt-8 border-t border-slate-200 py-20 dark:border-slate-800">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <LiveDemo sample={sampleCV[locale]} locale={locale} t={t} />
           </div>
         </section>
       </main>

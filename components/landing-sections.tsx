@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { AlignLeft, ArrowRight, Camera, Check, ChevronDown, Columns2, LayoutList, type LucideIcon, Palette, X } from "lucide-react"
+import { AlignLeft, ArrowRight, Camera, Check, ChevronDown, Columns2, FileText, LayoutList, type LucideIcon, Palette, X } from "lucide-react"
 import { TemplateThumbnail } from "@/components/cv-preview"
 import { Reveal } from "@/components/reveal"
 import {
@@ -12,7 +12,7 @@ import {
   templateIsColorable,
   type TemplateId,
 } from "@/lib/cv-templates"
-import { contactLines, dateRange, getLabels, isBlankCV, languagesLine, printableEntries, splitBullets } from "@/lib/cv-format"
+import { contactLines, dateRange, fileBaseName, getLabels, isBlankCV, languagesLine, printableEntries, splitBullets } from "@/lib/cv-format"
 import { loadDraft, saveDraft } from "@/lib/cv-storage"
 import type { LandingText } from "@/lib/landing-content"
 import { ui } from "@/lib/i18n"
@@ -39,6 +39,8 @@ export function LiveDemo({ sample, locale, t }: { sample: CVData; locale: CVLoca
   const [title, setTitle] = useState("")
   const [template, setTemplate] = useState<TemplateId>("modern")
   const [color, setColor] = useState("")
+  // Tras elegir plantilla a mano la hoja ya está a la vista: se pinta sin esperar.
+  const [touched, setTouched] = useState(false)
   const colorable = templateIsColorable(template)
   const activeColor = (color || defaultColorOf(template)).toLowerCase()
 
@@ -73,109 +75,140 @@ export function LiveDemo({ sample, locale, t }: { sample: CVData; locale: CVLoca
 
   const field =
     "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 shadow-sm transition-colors placeholder:text-slate-400 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+  const chooseTemplate = (id: TemplateId) => {
+    setTemplate(id)
+    setTouched(true)
+  }
 
   return (
-    <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]">
-      <Reveal>
+    <div>
+      <Reveal className="max-w-2xl">
         <h2 className={sectionTitle}>{t.demoTitle}</h2>
         <p className={sectionText}>{t.demoText}</p>
-
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium">
-            {ui[locale].fullName}
-            <input
-              className={cn(field, "mt-1.5")}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={sample.personalInfo.name}
-              autoComplete="name"
-            />
-          </label>
-          <label className="block text-sm font-medium">
-            {ui[locale].professionalTitle}
-            <input
-              className={cn(field, "mt-1.5")}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder={sample.personalInfo.title}
-              autoComplete="organization-title"
-            />
-          </label>
-        </div>
-
-        <p className="mt-6 text-sm font-medium">{ui[locale].template}</p>
-        <div role="radiogroup" aria-label={ui[locale].template} className="mt-2 flex flex-wrap gap-2">
-          {DEMO_TEMPLATES.map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={template === id}
-              onClick={() => setTemplate(id)}
-              className={cn(
-                "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950",
-                template === id
-                  ? "border-blue-600 bg-blue-600 text-white shadow-sm"
-                  : "border-slate-300 bg-white text-slate-700 hover:border-blue-400 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-400 dark:hover:text-blue-300"
-              )}
-            >
-              {ui[locale].templates[id]}
-            </button>
-          ))}
-        </div>
-
-        {/* El color solo aparece en las plantillas que lo admiten; el alto fijo evita saltos al cambiar. */}
-        <div className="mt-5 min-h-[4.25rem]">
-          {colorable ? (
-            <div className="animate-in fade-in slide-in-from-bottom-1 duration-300">
-              <p className="text-sm font-medium">{ui[locale].color}</p>
-              <div role="radiogroup" aria-label={ui[locale].color} className="mt-2 flex flex-wrap gap-2">
-                {COLOR_PRESETS.map((preset) => {
-                  const selected = activeColor === preset.toLowerCase()
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      aria-label={preset}
-                      title={preset}
-                      onClick={() => setColor(preset)}
-                      className={cn(
-                        "flex size-8 items-center justify-center rounded-full ring-1 ring-black/10 transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:ring-white/30 dark:focus-visible:ring-offset-slate-950",
-                        selected && "ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-slate-950"
-                      )}
-                      style={{ backgroundColor: preset }}
-                    >
-                      {selected && <Check className="size-4 text-white" />}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          ) : (
-            <p className="pt-1 text-sm text-slate-500 dark:text-slate-400">{t.demoNoColor}</p>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={start}
-          className="mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-base font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
-        >
-          {t.demoCta} <ArrowRight className="size-4" />
-        </button>
       </Reveal>
 
-      <Reveal delay={120} className="mx-auto w-full max-w-[520px]">
-        <div
-          role="img"
-          aria-label={t.previewAlt}
-          className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-blue-900/10 dark:border-slate-700"
-          style={{ aspectRatio: "595 / 640" }}
-        >
-          <TemplateThumbnail data={data} />
-          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white to-transparent" />
+      {/* Un editor en miniatura: controles a la izquierda y la hoja sobre su mesa a la derecha, como en la app. */}
+      <Reveal delay={120} className={cn(card, "mt-10 overflow-hidden shadow-xl shadow-blue-900/10")}>
+        {/* Barra: el nombre que tendrá el PDF cambia mientras se escribe. */}
+        <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-2.5 dark:border-slate-800 sm:px-5">
+          <FileText className="size-4 shrink-0 text-blue-600 dark:text-blue-300" />
+          <p className="min-w-0 flex-1 truncate font-mono text-xs text-slate-600 dark:text-slate-300">{fileBaseName(data)}.pdf</p>
+          <p className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />
+              <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+            </span>
+            {t.demoLive}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-5 p-5 sm:p-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              <label className="block text-sm font-medium">
+                {ui[locale].fullName}
+                <input
+                  className={cn(field, "mt-1.5")}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder={sample.personalInfo.name}
+                  autoComplete="name"
+                />
+              </label>
+              <label className="block text-sm font-medium">
+                {ui[locale].professionalTitle}
+                <input
+                  className={cn(field, "mt-1.5")}
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder={sample.personalInfo.title}
+                  autoComplete="organization-title"
+                />
+              </label>
+            </div>
+
+            <div>
+              <p className="text-sm font-medium">{ui[locale].template}</p>
+              <div role="radiogroup" aria-label={ui[locale].template} className="mt-2 flex flex-wrap gap-2">
+                {DEMO_TEMPLATES.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={template === id}
+                    onClick={() => chooseTemplate(id)}
+                    className={cn(
+                      "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900",
+                      template === id
+                        ? "border-blue-600 bg-blue-600 text-white shadow-sm"
+                        : "border-slate-300 bg-white text-slate-700 hover:border-blue-400 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-400 dark:hover:text-blue-300"
+                    )}
+                  >
+                    {ui[locale].templates[id]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* El color solo aparece en las plantillas que lo admiten; el alto fijo evita saltos al cambiar. */}
+            <div className="min-h-[4.25rem]">
+              {colorable ? (
+                <div className="animate-in fade-in slide-in-from-bottom-1 duration-300">
+                  <p className="text-sm font-medium">{ui[locale].color}</p>
+                  <div role="radiogroup" aria-label={ui[locale].color} className="mt-2 flex flex-wrap gap-2">
+                    {COLOR_PRESETS.map((preset) => {
+                      const selected = activeColor === preset.toLowerCase()
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          aria-label={preset}
+                          title={preset}
+                          onClick={() => setColor(preset)}
+                          className={cn(
+                            "flex size-8 items-center justify-center rounded-full ring-1 ring-black/10 transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:ring-white/30 dark:focus-visible:ring-offset-slate-900",
+                            selected && "ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-slate-900"
+                          )}
+                          style={{ backgroundColor: preset }}
+                        >
+                          {selected && <Check className="size-4 text-white" />}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <p className="pt-1 text-sm text-slate-500 dark:text-slate-400">{t.demoNoColor}</p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={start}
+              className="mt-auto inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-base font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+            >
+              {t.demoCta} <ArrowRight className="size-4" />
+            </button>
+          </div>
+
+          {/* La mesa: la hoja se ve como papel sobre un fondo, igual que la vista previa del editor.
+              En pantallas estrechas va arriba, para ver el cambio al tocar una plantilla o un color. */}
+          <div className="order-first border-b border-slate-200 bg-slate-100 p-5 dark:border-slate-800 dark:bg-slate-950/70 sm:p-8 lg:order-none lg:border-b-0 lg:border-l">
+            <div
+              role="img"
+              aria-label={t.previewAlt}
+              className="relative mx-auto w-full max-w-[560px] overflow-hidden rounded-md bg-white shadow-lg ring-1 ring-slate-900/10"
+              style={{ aspectRatio: "595 / 560" }}
+            >
+              {/* La clave cambia con la plantilla para que cada hoja entre con su propia animación. */}
+              <div key={template} className="absolute inset-0 animate-in fade-in zoom-in-95 duration-500">
+                <TemplateThumbnail data={data} eager={touched} />
+              </div>
+              <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent" />
+            </div>
+          </div>
         </div>
       </Reveal>
     </div>

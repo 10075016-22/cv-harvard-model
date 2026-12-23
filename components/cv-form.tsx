@@ -353,7 +353,8 @@ function DateField({ control, name, label, disabled, exact, t }: {
         return (
           <FormItem>
             <FormLabel>{label}</FormLabel>
-            <div className="flex gap-2">
+            {/* Si no caben los dos, el día baja a la línea siguiente en vez de recortar el mes. */}
+            <div className="flex flex-wrap gap-2">
               <FormControl>
                 <Input
                   type="month"
@@ -362,7 +363,7 @@ function DateField({ control, name, label, disabled, exact, t }: {
                   onBlur={field.onBlur}
                   value={month}
                   disabled={disabled}
-                  className="min-w-0 flex-1"
+                  className="w-auto min-w-[min(12.75rem,100%)] flex-1"
                   onChange={(event) => {
                     const nextMonth = event.target.value;
                     set(nextMonth, day && Number(day) <= daysInMonth(nextMonth) ? day : "");
@@ -375,7 +376,7 @@ function DateField({ control, name, label, disabled, exact, t }: {
                   value={day}
                   disabled={disabled || !month}
                   onChange={(event) => set(month, event.target.value)}
-                  className="h-10 w-20 shrink-0 rounded-md border border-input bg-background px-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+                  className="h-10 w-[4.5rem] shrink-0 rounded-md border border-input bg-background px-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
                 >
                   <option value="">{t.day}</option>
                   {Array.from({ length: daysInMonth(month) }, (_, index) => String(index + 1).padStart(2, "0")).map((option) => (
@@ -401,10 +402,10 @@ function DateOptions({ form, section, t }: { form: UseFormReturn<CVData>; sectio
     form.setValue(key, on ? [...list, section] : list, { shouldDirty: true });
   };
   const options = [
-    { id: `${section}-exact`, label: t.exactDates, hint: t.exactDatesHint, checked: exact, onChange: (on: boolean) => toggle("exactDates", on) },
-    { id: `${section}-sorted`, label: t.sortByDate, hint: t.sortByDateHint, checked: sorted, onChange: (on: boolean) => toggle("manualOrder", !on) },
+    { id: `${section}-exact`, label: t.exactDates, checked: exact, onChange: (on: boolean) => toggle("exactDates", on) },
+    { id: `${section}-sorted`, label: t.sortByDate, checked: sorted, onChange: (on: boolean) => toggle("manualOrder", !on) },
   ];
-  const hint = options.filter((option) => option.checked).map((option) => option.hint).join(" ");
+  const hint = [exact && t.exactDatesHint, sorted ? t.sortByDateHint : t.manualOrderHint].filter(Boolean).join(" ");
   return (
     <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/50">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -421,7 +422,7 @@ function DateOptions({ form, section, t }: { form: UseFormReturn<CVData>; sectio
           </label>
         ))}
       </div>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
     </div>
   );
 }

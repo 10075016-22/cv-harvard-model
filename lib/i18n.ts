@@ -199,7 +199,7 @@ const es = {
   emailPlaceholder: "ana.garcia@email.com",
   phonePlaceholder: "+57 300 000 0000",
   profileHint: "2 o 3 líneas: quién eres, cuántos años de experiencia tienes y en qué te enfocas.",
-  experienceHint: "De la más reciente a la más antigua. Arrastra para reordenar.",
+  experienceHint: "Tus trabajos y lo que hiciste en cada uno.",
   experienceBulletsHint: "Una viñeta por línea. Empieza con un verbo de acción e incluye resultados medibles cuando los tengas.",
   educationHint: "Títulos universitarios o técnicos.",
   skillsSectionHint: "Agrupa por categoría, por ejemplo: Frontend, Backend, Herramientas.",
@@ -282,6 +282,7 @@ const es = {
   exactDatesHint: "Día opcional en cada fecha.",
   sortByDate: "Ordenar por fecha",
   sortByDateHint: "En la hoja, lo más reciente primero.",
+  manualOrderHint: "Arrastra las tarjetas para ordenarlas.",
   day: "Día",
 
   languages: "Idiomas",
@@ -525,7 +526,7 @@ const en: UIText = {
   emailPlaceholder: "jane.smith@email.com",
   phonePlaceholder: "+1 555 000 0000",
   profileHint: "2 or 3 lines: who you are, your years of experience and what you focus on.",
-  experienceHint: "Most recent first. Drag to reorder.",
+  experienceHint: "Your jobs and what you did in each one.",
   experienceBulletsHint: "One bullet per line. Start with an action verb and include measurable results when you have them.",
   educationHint: "University or technical degrees.",
   skillsSectionHint: "Group by category, for example: Frontend, Backend, Tools.",
@@ -608,6 +609,7 @@ const en: UIText = {
   exactDatesHint: "Optional day on each date.",
   sortByDate: "Sort by date",
   sortByDateHint: "On the sheet, most recent first.",
+  manualOrderHint: "Drag the cards to order them.",
   day: "Day",
 
   languages: "Languages",
