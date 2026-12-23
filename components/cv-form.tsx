@@ -47,9 +47,10 @@ import {
   emptySkill,
   REFERENCE_KINDS,
   type CVData,
+  type DatedSection,
   type CVLocale,
 } from "@/types/cv";
-import { dateRange, splitBullets } from "@/lib/cv-format";
+import { dateRange, splitBullets, visibleDates } from "@/lib/cv-format";
 import { getTemplate, resolveTemplateId, templateHasPhoto, templateHasReferences } from "@/lib/cv-templates";
 import { PhotoCropper } from "@/components/photo-cropper";
 import type { UIText } from "@/lib/i18n";
@@ -322,6 +323,109 @@ function CheckboxField({ control, name, label, onChecked }: {
   );
 }
 
+const daysInMonth = (month: string) => {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return year && monthNumber ? new Date(Date.UTC(year, monthNumber, 0)).getUTCDate() : 31;
+};
+
+/**
+ * Fecha como "AAAA-MM", o "AAAA-MM-DD" si la sección pide fecha exacta. El día es un selector aparte y opcional:
+ * nunca se inventa, y si el mes nuevo no lo tiene (31 de febrero) se quita.
+ */
+function DateField({ control, name, label, disabled, exact, t }: {
+  control: Control<CVData>;
+  name: FieldPath<CVData>;
+  label: string;
+  disabled?: boolean;
+  exact: boolean;
+  t: UIText;
+}) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => {
+        const value = (field.value as string | undefined) ?? "";
+        const month = value.slice(0, 7);
+        const day = value.slice(8, 10);
+        const set = (nextMonth: string, nextDay: string) =>
+          field.onChange(nextMonth ? (nextDay ? `${nextMonth}-${nextDay}` : nextMonth) : "");
+        return (
+          <FormItem>
+            <FormLabel>{label}</FormLabel>
+            <div className="flex gap-2">
+              <FormControl>
+                <Input
+                  type="month"
+                  name={field.name}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={month}
+                  disabled={disabled}
+                  className="min-w-0 flex-1"
+                  onChange={(event) => {
+                    const nextMonth = event.target.value;
+                    set(nextMonth, day && Number(day) <= daysInMonth(nextMonth) ? day : "");
+                  }}
+                />
+              </FormControl>
+              {exact && (
+                <select
+                  aria-label={`${t.day}: ${label}`}
+                  value={day}
+                  disabled={disabled || !month}
+                  onChange={(event) => set(month, event.target.value)}
+                  className="h-10 w-20 shrink-0 rounded-md border border-input bg-background px-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+                >
+                  <option value="">{t.day}</option>
+                  {Array.from({ length: daysInMonth(month) }, (_, index) => String(index + 1).padStart(2, "0")).map((option) => (
+                    <option key={option} value={option}>{Number(option)}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <FormMessage />
+          </FormItem>
+        );
+      }}
+    />
+  );
+}
+
+/** Opciones de una sección con fechas: mostrar el día y ordenar la hoja por fecha. Se guardan en el CV. */
+function DateOptions({ form, section, t }: { form: UseFormReturn<CVData>; section: DatedSection; t: UIText }) {
+  const exact = (form.watch("exactDates") ?? []).includes(section);
+  const sorted = !(form.watch("manualOrder") ?? []).includes(section);
+  const toggle = (key: "exactDates" | "manualOrder", on: boolean) => {
+    const list = (form.getValues(key) ?? []).filter((item) => item !== section);
+    form.setValue(key, on ? [...list, section] : list, { shouldDirty: true });
+  };
+  const options = [
+    { id: `${section}-exact`, label: t.exactDates, hint: t.exactDatesHint, checked: exact, onChange: (on: boolean) => toggle("exactDates", on) },
+    { id: `${section}-sorted`, label: t.sortByDate, hint: t.sortByDateHint, checked: sorted, onChange: (on: boolean) => toggle("manualOrder", !on) },
+  ];
+  const hint = options.filter((option) => option.checked).map((option) => option.hint).join(" ");
+  return (
+    <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/50">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {options.map((option) => (
+          <label key={option.id} htmlFor={option.id} className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+            <input
+              id={option.id}
+              type="checkbox"
+              className="size-4 rounded border-slate-300 accent-blue-600 dark:border-slate-600"
+              checked={option.checked}
+              onChange={(event) => option.onChange(event.target.checked)}
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
 /**
  * Contenedor que se abre y se cierra con una transición de altura (de 0 a su alto natural)
  * y de opacidad. El contenido sigue montado mientras está cerrado, pero queda inerte:
@@ -491,6 +595,7 @@ function Entry({
   subtitle,
   hasError,
   onRemove,
+  draggable = true,
   t,
   children,
 }: {
@@ -499,6 +604,8 @@ function Entry({
   subtitle?: string;
   hasError: boolean;
   onRemove?: () => void;
+  /** Sin asa cuando la sección se ordena sola por fecha: arrastrar no cambiaría nada en la hoja. */
+  draggable?: boolean;
   t: UIText;
   children: React.ReactNode;
 }) {
@@ -517,7 +624,7 @@ function Entry({
       )}
     >
       <div className="flex items-center gap-1 px-2 py-2">
-        <button
+        {draggable && <button
           type="button"
           aria-label={t.dragToReorder}
           title={t.dragToReorder}
@@ -526,7 +633,7 @@ function Entry({
           {...listeners}
         >
           <GripVertical className="size-4" />
-        </button>
+        </button>}
         <button
           type="button"
           aria-expanded={expanded}
@@ -614,6 +721,8 @@ export function CVFormSections({
   };
 
   const profileLength = (form.watch("profile") ?? "").length;
+  const exactDates = form.watch("exactDates") ?? [];
+  const manualOrder = form.watch("manualOrder") ?? [];
 
   return (
     <div className="space-y-5">
@@ -635,6 +744,7 @@ export function CVFormSections({
       </Section>
 
       <Section id="experience" icon={Briefcase} title={t.experience} hint={t.experienceHint} count={experience.fields.length} hasError={!!errors.experience} t={t}>
+        <DateOptions form={form} section="experience" t={t} />
         <SortableList ids={experience.fields.map((item) => item.id)} onMove={experience.move}>
           {experience.fields.map((item, index) => {
             const value = form.watch(`experience.${index}`);
@@ -644,8 +754,9 @@ export function CVFormSections({
                 id={item.id}
                 t={t}
                 title={value?.position || value?.company || ""}
-                subtitle={joinParts(value?.position ? value?.company : undefined, value ? dateRange(value, locale) : undefined)}
+                subtitle={joinParts(value?.position ? value?.company : undefined, value ? dateRange(visibleDates(value, exactDates.includes("experience")), locale) : undefined)}
                 hasError={!!errors.experience?.[index]}
+                draggable={manualOrder.includes("experience")}
                 onRemove={
                   experience.fields.length > 1
                     ? () => removeWithUndo(form.getValues(`experience.${index}`), () => experience.remove(index), (removed) => experience.insert(index, removed))
@@ -654,8 +765,8 @@ export function CVFormSections({
               >
                 <TextField control={control} name={`experience.${index}.company`} label={t.company} placeholder={t.companyPlaceholder} />
                 <TextField control={control} name={`experience.${index}.position`} label={t.position} placeholder={t.positionPlaceholder} />
-                <TextField control={control} name={`experience.${index}.startDate`} label={t.startDate} type="month" />
-                <TextField control={control} name={`experience.${index}.endDate`} label={t.endDate} type="month" disabled={value?.isCurrent === true} />
+                <DateField control={control} name={`experience.${index}.startDate`} label={t.startDate} exact={exactDates.includes("experience")} t={t} />
+                <DateField control={control} name={`experience.${index}.endDate`} label={t.endDate} disabled={value?.isCurrent === true} exact={exactDates.includes("experience")} t={t} />
                 <TextField control={control} name={`experience.${index}.location`} label={t.location} placeholder={t.locationPlaceholder} />
                 <CheckboxField
                   control={control}
@@ -680,6 +791,7 @@ export function CVFormSections({
       </Section>
 
       <Section id="education" icon={GraduationCap} title={t.education} hint={t.educationHint} count={education.fields.length} hasError={!!errors.education} t={t}>
+        <DateOptions form={form} section="education" t={t} />
         <SortableList ids={education.fields.map((item) => item.id)} onMove={education.move}>
           {education.fields.map((item, index) => {
             const value = form.watch(`education.${index}`);
@@ -689,8 +801,9 @@ export function CVFormSections({
                 id={item.id}
                 t={t}
                 title={value?.degree || value?.institution || ""}
-                subtitle={joinParts(value?.degree ? value?.institution : undefined, value ? dateRange(value, locale) : undefined)}
+                subtitle={joinParts(value?.degree ? value?.institution : undefined, value ? dateRange(visibleDates(value, exactDates.includes("education")), locale) : undefined)}
                 hasError={!!errors.education?.[index]}
+                draggable={manualOrder.includes("education")}
                 onRemove={
                   education.fields.length > 1
                     ? () => removeWithUndo(form.getValues(`education.${index}`), () => education.remove(index), (removed) => education.insert(index, removed))
@@ -699,8 +812,8 @@ export function CVFormSections({
               >
                 <TextField control={control} name={`education.${index}.institution`} label={t.institution} placeholder={t.universityPlaceholder} />
                 <TextField control={control} name={`education.${index}.degree`} label={t.degree} placeholder={t.degreePlaceholder} />
-                <TextField control={control} name={`education.${index}.startDate`} label={t.startDate} type="month" />
-                <TextField control={control} name={`education.${index}.endDate`} label={t.endDate} type="month" />
+                <DateField control={control} name={`education.${index}.startDate`} label={t.startDate} exact={exactDates.includes("education")} t={t} />
+                <DateField control={control} name={`education.${index}.endDate`} label={t.endDate} exact={exactDates.includes("education")} t={t} />
                 <TextField control={control} name={`education.${index}.location`} label={t.location} placeholder={t.locationPlaceholder} className="sm:col-span-2" />
                 <TextAreaField
                   control={control}
@@ -755,6 +868,7 @@ export function CVFormSections({
 
       <Section id="complementary" icon={Award} title={t.complementary} hint={t.complementaryHint} count={complementary.fields.length} hasError={!!errors.complementary} t={t}>
         {complementary.fields.length === 0 && <EmptyState text={t.emptySection} />}
+        <DateOptions form={form} section="complementary" t={t} />
         <SortableList ids={complementary.fields.map((item) => item.id)} onMove={complementary.move}>
           {complementary.fields.map((item, index) => {
             const value = form.watch(`complementary.${index}`);
@@ -764,14 +878,15 @@ export function CVFormSections({
                 id={item.id}
                 t={t}
                 title={value?.title || ""}
-                subtitle={joinParts(value?.institution, value ? dateRange(value, locale) : undefined)}
+                subtitle={joinParts(value?.institution, value ? dateRange(visibleDates(value, exactDates.includes("complementary")), locale) : undefined)}
                 hasError={!!errors.complementary?.[index]}
+                draggable={manualOrder.includes("complementary")}
                 onRemove={() => removeWithUndo(form.getValues(`complementary.${index}`), () => complementary.remove(index), (removed) => complementary.insert(index, removed))}
               >
                 <TextField control={control} name={`complementary.${index}.title`} label={t.complementaryTitle} placeholder={t.complementaryTitlePlaceholder} />
                 <TextField control={control} name={`complementary.${index}.institution`} label={t.institution} placeholder={t.institutePlaceholder} />
-                <TextField control={control} name={`complementary.${index}.startDate`} label={t.startDate} type="month" />
-                <TextField control={control} name={`complementary.${index}.endDate`} label={t.endDateOptional} type="month" disabled={value?.isCurrent === true} />
+                <DateField control={control} name={`complementary.${index}.startDate`} label={t.startDate} exact={exactDates.includes("complementary")} t={t} />
+                <DateField control={control} name={`complementary.${index}.endDate`} label={t.endDateOptional} disabled={value?.isCurrent === true} exact={exactDates.includes("complementary")} t={t} />
                 <TextField control={control} name={`complementary.${index}.type`} label={t.type} placeholder={t.typePlaceholder} />
                 <CheckboxField
                   control={control}

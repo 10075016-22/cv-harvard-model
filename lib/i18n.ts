@@ -278,6 +278,11 @@ const es = {
   type: "Tipo",
   typePlaceholder: "Certificación, Curso, etc.",
   inProgress: "En curso",
+  exactDates: "Fecha exacta",
+  exactDatesHint: "Día opcional en cada fecha.",
+  sortByDate: "Ordenar por fecha",
+  sortByDateHint: "En la hoja, lo más reciente primero.",
+  day: "Día",
 
   languages: "Idiomas",
   addLanguage: "Agregar idioma",
@@ -599,6 +604,11 @@ const en: UIText = {
   type: "Type",
   typePlaceholder: "Certification, Course, etc.",
   inProgress: "In progress",
+  exactDates: "Exact date",
+  exactDatesHint: "Optional day on each date.",
+  sortByDate: "Sort by date",
+  sortByDateHint: "On the sheet, most recent first.",
+  day: "Day",
 
   languages: "Languages",
   addLanguage: "Add language",

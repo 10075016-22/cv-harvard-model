@@ -8,9 +8,22 @@ export type CVLocale = (typeof LOCALES)[number]
 /** Laboral o personal. */
 export const REFERENCE_KINDS = ["work", "personal"] as const
 
-/** Las fechas son "AAAA-MM": compararlas como texto basta. Trabajos en paralelo sí valen; fechas al revés, no. */
-const inOrder = (item: { startDate?: string; endDate?: string; isCurrent?: boolean }) =>
-  item.isCurrent || !item.startDate || !item.endDate || item.endDate >= item.startDate
+/** Secciones con fechas: cada una decide si muestra el día y si se ordena sola. */
+export const DATED_SECTIONS = ["experience", "education", "complementary"] as const
+export type DatedSection = (typeof DATED_SECTIONS)[number]
+
+/**
+ * Las fechas son "AAAA-MM" o "AAAA-MM-DD": compararlas como texto basta, recortando a la parte común
+ * para que "2024-03" y "2024-03-15" cuenten como el mismo mes. Trabajos en paralelo sí valen; fechas al revés, no.
+ */
+const inOrder = (item: { startDate?: string; endDate?: string; isCurrent?: boolean }) => {
+  if (item.isCurrent || !item.startDate || !item.endDate) return true
+  const length = Math.min(item.startDate.length, item.endDate.length)
+  return item.endDate.slice(0, length) >= item.startDate.slice(0, length)
+}
+
+const datedSections = (value: unknown): DatedSection[] =>
+  Array.isArray(value) ? DATED_SECTIONS.filter((section) => value.includes(section)) : []
 
 // Única fuente de verdad del esquema: la usan el formulario, la vista previa y el PDF.
 const createCvSchema = (m: UIText["errors"]) => z.object({
@@ -18,6 +31,9 @@ const createCvSchema = (m: UIText["errors"]) => z.object({
   template: z.enum(TEMPLATE_IDS).optional(),
   // Color elegido para la plantilla; vacío usa el propio de cada plantilla.
   color: z.string().optional(),
+  // Secciones que muestran el día exacto, y las que usan el orden del formulario en vez de ordenarse por fecha.
+  exactDates: z.array(z.enum(DATED_SECTIONS)).optional(),
+  manualOrder: z.array(z.enum(DATED_SECTIONS)).optional(),
   personalInfo: z.object({
     name: z.string().min(1, m.name),
     title: z.string().min(1, m.title),
@@ -129,6 +145,8 @@ export function createEmptyCV(): CVData {
     locale: "es",
     template: "harvard",
     color: "",
+    exactDates: [],
+    manualOrder: [],
     personalInfo: {
       name: "",
       title: "",
@@ -192,6 +210,8 @@ export function normalizeCV(raw: unknown): CVData | null {
     locale: data.locale === "en" ? "en" : "es",
     template: resolveTemplateId(data.template),
     color: isHexColor(data.color) ? data.color : "",
+    exactDates: datedSections(data.exactDates),
+    manualOrder: datedSections(data.manualOrder),
     personalInfo: {
       name: str(info.name),
       title: str(info.title),

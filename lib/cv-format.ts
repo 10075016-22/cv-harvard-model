@@ -1,4 +1,4 @@
-import type { CVData, CVLocale } from "@/types/cv"
+import type { CVData, CVLocale, DatedSection } from "@/types/cv"
 
 // Textos y formato compartidos por la vista previa y el PDF, para que no diverjan.
 // Los títulos de sección usan nombres comunes.
@@ -38,17 +38,48 @@ export const resolveLocale = (locale: CVData["locale"]): CVLocale => (locale ===
 
 export const getLabels = (locale: CVData["locale"]) => labels[resolveLocale(locale)]
 
-/** "2024-03" -> "Mar 2024". Usa UTC para evitar saltos de zona horaria. */
+/**
+ * "2024-03" -> "Mar 2024"; con día, "2024-03-15" -> "15 Mar 2024" o "Mar 15, 2024".
+ * Usa UTC para evitar saltos de zona horaria.
+ */
 export function formatDate(dateString: string | undefined, locale: CVData["locale"]) {
   if (!dateString) return ""
-  const [year, month] = dateString.split("-")
+  const [year, month, day] = dateString.split("-")
   const date = new Date(Date.UTC(parseInt(year), parseInt(month) - 1, 1))
   if (Number.isNaN(date.getTime())) return ""
 
   const monthName = date
     .toLocaleDateString(getLabels(locale).dateLocale, { month: "short", timeZone: "UTC" })
     .replace(".", "")
-  return `${monthName.charAt(0).toUpperCase()}${monthName.slice(1)} ${date.getUTCFullYear()}`
+  const monthLabel = `${monthName.charAt(0).toUpperCase()}${monthName.slice(1)}`
+  const dayNumber = day ? parseInt(day) : NaN
+  if (Number.isNaN(dayNumber)) return `${monthLabel} ${date.getUTCFullYear()}`
+  return resolveLocale(locale) === "en"
+    ? `${monthLabel} ${dayNumber}, ${date.getUTCFullYear()}`
+    : `${dayNumber} ${monthLabel} ${date.getUTCFullYear()}`
+}
+
+type Dated = { startDate?: string; endDate?: string; isCurrent?: boolean }
+
+/** Sin la fecha exacta activada, el día guardado no se muestra: "2024-03-15" queda en "2024-03". */
+export function visibleDates<T extends Dated>(item: T, exact: boolean): T {
+  if (exact) return item
+  return { ...item, startDate: item.startDate?.slice(0, 7), endDate: item.endDate?.slice(0, 7) }
+}
+
+/** Lo más reciente primero: lo actual, luego por fecha de fin (o de inicio si no hay fin). Lo que no tiene fechas va al final. */
+function newestFirst<T extends Dated>(items: T[]) {
+  const recency = (item: T) => (item.isCurrent ? "9999" : item.endDate || item.startDate || "")
+  return [...items].sort((a, b) => {
+    const byEnd = recency(b).localeCompare(recency(a))
+    return byEnd !== 0 ? byEnd : (b.startDate ?? "").localeCompare(a.startDate ?? "")
+  })
+}
+
+/** Cómo sale una sección con fechas en la hoja: con o sin día, y ordenada por fecha salvo que se pida el orden manual. */
+function datedEntries<T extends Dated>(data: CVData, section: DatedSection, items: T[]) {
+  const shown = items.map((item) => visibleDates(item, data.exactDates?.includes(section) === true))
+  return data.manualOrder?.includes(section) ? shown : newestFirst(shown)
 }
 
 /** "Feb 2021 – Presente", "Feb 2021 – Jul 2022" o solo "Feb 2021" si no hay rango. */
@@ -97,11 +128,11 @@ export function contactLines(info: CVData["personalInfo"]): ContactPart[][] {
 /** Entradas que tienen algo que mostrar: evita filas vacías mientras el usuario aún escribe. */
 export function printableEntries(data: CVData) {
   return {
-    experience: data.experience.filter((item) => item.company || item.position || item.description),
-    education: data.education.filter((item) => item.institution || item.degree),
+    experience: datedEntries(data, "experience", data.experience.filter((item) => item.company || item.position || item.description)),
+    education: datedEntries(data, "education", data.education.filter((item) => item.institution || item.degree)),
     skills: data.skills.filter((item) => item.category || item.items.length > 0),
     languages: data.languages.filter((item) => item.language),
-    complementary: data.complementary.filter((item) => item.title || item.institution),
+    complementary: datedEntries(data, "complementary", data.complementary.filter((item) => item.title || item.institution)),
     references: data.references.filter((item) => item.name),
   }
 }
